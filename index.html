@@ -133,6 +133,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 const repoOwner = "ccazaux";            // propriétaire GitHub
 const repoName = "ccazaux.github.io";   // nom du dépôt
 const KICANVAS_JS = "https://kicanvas.org/kicanvas/kicanvas.js";  // pour être indépendant : copiez ce fichier dans le dépôt et mettez son chemin ici
+const HIDDEN_FOLDERS = ["prof"];       // dossiers (chemin depuis la racine) absents du menu et de la recherche, mais accessibles par leur adresse (#prof)
 let repoRef = null;                   // {owner, repo, branch} détectés en mode en ligne
 let courses = [];
 const $ = s => document.querySelector(s);
@@ -214,7 +215,7 @@ function renderNav(focus){
  const q=query.trim().toLocaleLowerCase("fr"),ul=document.createElement("ul");
  if(q){                                             // recherche dans tout le site
   const hits=[];
-  (function walk(it){it.children.forEach(c=>{if(c.name.toLocaleLowerCase("fr").includes(q))hits.push(c);if(c.type==="folder")walk(c)})})(rootItem);
+  (function walk(it){it.children.forEach(c=>{if(c.hidden)return;if(c.name.toLocaleLowerCase("fr").includes(q))hits.push(c);if(c.type==="folder")walk(c)})})(rootItem);
   if(!hits.length){tree.textContent="Aucun résultat.";return}
   hits.forEach(h=>ul.append(navBtn(h,h.parent&&h.parent!==rootItem?h.parent.path:"")));
  }else{
@@ -226,7 +227,7 @@ function renderNav(focus){
    li.append(b);ul.append(li);
    const h=document.createElement("li");h.className="navhead";h.textContent=cur.name;h.title=cur.path;ul.append(h);
   }
-  cur.children.forEach(c=>ul.append(navBtn(c)));
+  cur.children.filter(c=>!c.hidden).forEach(c=>ul.append(navBtn(c)));
  }
  tree.append(ul);
  if(focus){
@@ -307,8 +308,9 @@ const GODBOLT_LABEL="▶ Ouvrir avec godbolt (langage C)";   // libellé du menu
 /* Ouvre le code C dans Compiler Explorer (godbolt.org), langage C, avec la fenêtre d'exécution */
 function openInGodbolt(item){
  const w=window.open("about:blank","_blank");if(w)w.opener=null;
- fetchText(urlOf(item)).then(t=>{if(w)w.location.href=godboltUrl(t,false).replace("godbolt.org/e#","godbolt.org/#")})
-  .catch(()=>{if(w)w.close();toast("Impossible de lire le fichier")});
+ fetchText(urlOf(item)).then(t=>godboltLink(t,false))
+  .then(u=>{if(w)w.location.href=u})
+  .catch(e=>{console.error(e);if(w)w.close();toast("Compiler Explorer : impossible d’ouvrir ce code")});
 }
 function openInNewTab(item){
  if(item.type==="folder"){window.open(location.href.split("#")[0]+hashOf(item.path),"_blank");return}
@@ -551,6 +553,27 @@ function godboltUrl(src,cpp){
  const state={g:[{g:[col(editor),col(exec)],l:"2",n:"0",o:"",t:"0"}],version:4};
  return "https://godbolt.org/e#"+rison(state).slice(1,-1);
 }
+/* Compiler Explorer : adresse « clientstate » officielle (état JSON en base64) ; le langage est fixé par session.language */
+function godboltState(src,cpp){
+ const L=cpp?"c++":"c",id=cpp?"g132":"cg132";                       // gcc 13.2 (identifiants C : cg…, C++ : g…)
+ return {sessions:[{id:1,language:L,source:src,
+  compilers:[{id,options:""}],
+  executors:[{arguments:"",compiler:{id,libs:[],options:""},stdin:""}]}]};
+}
+function godboltClientUrl(src,cpp){
+ const json=JSON.stringify(godboltState(src,cpp)).replace(/[\u007F-\uFFFF]/g,c=>"\\u"+("0000"+c.charCodeAt(0).toString(16)).slice(-4));
+ return "https://godbolt.org/clientstate/"+btoa(json).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+/* Adresse à ouvrir ; pour un très long fichier, repli sur un lien court créé par l'API de Compiler Explorer */
+async function godboltLink(src,cpp){
+ const url=godboltClientUrl(src,cpp);
+ if(url.length<=7500)return url;
+ const r=await fetch("https://godbolt.org/api/shortener",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(godboltState(src,cpp))});
+ if(!r.ok)throw Error("shortener "+r.status);
+ const j=await r.json();
+ if(!j.url)throw Error("réponse inattendue");
+ return j.url;
+}
 let msgHandler=null;
 function clearMsg(){if(msgHandler){removeEventListener("message",msgHandler);msgHandler=null}}
 const PDF_FRAG="#navpanes=0&pagemode=none";   // panneau latéral de la visionneuse PDF masqué (Chrome/Edge, Firefox)
@@ -587,12 +610,8 @@ function openFolder(item,focus){
  $("#welcome").hidden=true;$("#viewer").hidden=false;$("#main").classList.remove("wide","app");
  $("#fileTitle").textContent=item.name;
  const bc=$("#breadcrumb");bc.hidden=false;bc.textContent=item.path;
- const toolbar=$("#toolbar"),content=$("#content");toolbar.replaceChildren();content.replaceChildren();
- const n=allFiles(item.children).length;
- const b=document.createElement("button");b.type="button";b.className="btn primary";b.textContent="⬇ Télécharger le dossier";
- const st=document.createElement("span");st.className="muted";st.textContent=`${n} fichier${n>1?"s":""}`;
- b.onclick=async()=>{b.disabled=true;try{await downloadFolder(item,st)}finally{b.disabled=false}};
- toolbar.append(b,st);
+ const toolbar=$("#toolbar"),content=$("#content");toolbar.hidden=false;toolbar.replaceChildren();content.replaceChildren();
+ toolbar.hidden=true;                                   // téléchargement du dossier : clic droit dans le menu
  /* README.md du dossier, sinon premier fichier .md, sinon rien */
  const mds=item.children.filter(c=>c.type==="markdown");
  const readme=mds.find(c=>/^readme\.(md|markdown)$/i.test(c.name))||mds[0];
@@ -611,7 +630,7 @@ function openFile(file){
  $("#fileTitle").textContent=file.name;
  const bc=$("#breadcrumb");bc.hidden=false;bc.textContent=file.path;
  const url=urlOf(file);const token=++openToken;
- const toolbar=$("#toolbar"),content=$("#content");toolbar.replaceChildren();content.replaceChildren();
+ const toolbar=$("#toolbar"),content=$("#content");toolbar.hidden=false;toolbar.replaceChildren();content.replaceChildren();
  const addLink=(label,download=false,href=url)=>{const a=document.createElement("a");a.className="btn";a.href=href;a.textContent=label;if(download)a.download=file.name;else a.target="_blank";toolbar.append(a)};
  if(file.type==="markdown"){
   addLink("↗ Ouvrir le fichier brut");
@@ -821,7 +840,7 @@ function buildTree(paths){
    const af=a.children.size>0||!a.path, bf=b.children.size>0||!b.path;
    return af===bf?a.name.localeCompare(b.name,'fr',{numeric:true}):(af?-1:1);
   }).map(item=>{
-   if(item.children.size>0||!item.path)return {name:prettyName(item.name),type:'folder',path:item.full,children:convert(item)};
+   if(item.children.size>0||!item.path)return {name:prettyName(item.name),type:'folder',path:item.full,hidden:HIDDEN_FOLDERS.includes(item.full.toLowerCase()),children:convert(item)};
    const ty=fileType(item.path);
    return {name:(ty==='link'||ty==='godbolt')?item.name.replace(/\.[^.]+$/,''):item.name,type:ty,path:item.path,lang:langOf(item.path)};
   });
