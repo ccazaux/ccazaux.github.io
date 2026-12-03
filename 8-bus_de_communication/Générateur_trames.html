@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Générateur de trames : UART, RS-232, RS-485, SPI, I²C</title>
+<style>
+:root{--bg:#f4f6f8;--panel:#fff;--ink:#16202e;--mute:#5b6778;--line:#d5dbe3;--trace:#0b5cad;--start:#c0392b;--data:#0b5cad;--par:#b7791f;--stop:#2f855a;--addr:#7c3aed;--rw:#be185d;--ack:#0f766e;--idle:#8a94a3;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10151c;--panel:#18202b;--ink:#e6ebf2;--mute:#97a3b4;--line:#2d3947;--trace:#6cb4ff;--start:#ff7b6b;--data:#6cb4ff;--par:#f0b955;--stop:#5fd39a;--addr:#b794f6;--rw:#f472b6;--ack:#4fd1c5;--idle:#6b7788;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10151c;--panel:#18202b;--ink:#e6ebf2;--mute:#97a3b4;--line:#2d3947;--trace:#6cb4ff;--start:#ff7b6b;--data:#6cb4ff;--par:#f0b955;--stop:#5fd39a;--addr:#b794f6;--rw:#f472b6;--ack:#4fd1c5;--idle:#6b7788;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.6rem;margin:0 0 4px;letter-spacing:-.01em}
+h2{font-size:1.1rem;margin:24px 0 8px}
+.sub{color:var(--mute);margin:0 0 20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
+form.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.grid label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--mute)}
+.wide{grid-column:1/-1}
+.off{display:none!important}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0}
+input:focus-visible,select:focus-visible{outline:2px solid var(--trace);outline-offset:1px}
+#bus{font-weight:600}
+.mono{font-family:Consolas,"DejaVu Sans Mono",Menlo,monospace}
+.scroll{overflow-x:auto;margin-top:16px;padding:8px 0}
+svg{display:block}
+svg text{font-family:Consolas,"DejaVu Sans Mono",Menlo,monospace;fill:var(--mute)}
+.trace{fill:none;stroke:var(--trace);stroke-width:2.5}
+.gl{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+.val{fill:var(--ink)!important;font-size:13px;font-weight:600}
+.lab{font-size:11px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.85rem;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:16px 0 0}
+dl div{border-left:3px solid var(--line);padding-left:10px}
+dt{font-size:.8rem;color:var(--mute)}
+dd{margin:0;font-weight:600}
+table{border-collapse:collapse;width:100%;min-width:480px}
+th,td{text-align:left;padding:6px 12px;border-bottom:1px solid var(--line)}
+th{font-size:.8rem;color:var(--mute);font-weight:600;font-family:"Segoe UI",system-ui,sans-serif}
+.err{color:var(--start);margin:12px 0 0;min-height:1.4em}
+</style>
+</head>
+<body>
+<main>
+<h1>Générateur de trames</h1>
+<p class="sub">Choisissez d’abord le type de bus, puis réglez ses paramètres : le chronogramme est tracé en direct.</p>
+
+<div class="panel">
+<form class="grid" id="f" onsubmit="return false">
+<label>Type de bus
+<select id="bus"><option value="uart">UART (TTL)</option><option value="rs232">RS-232</option><option value="rs485">RS-485</option><option value="spi">SPI</option><option value="i2c">I²C</option></select></label>
+<label><span id="splab">Vitesse (bauds)</span><select id="sp"></select></label>
+<label>Format de saisie
+<select id="fmt"><option value="hex">Hexadécimal</option><option value="dec">Décimal</option><option value="bin">Binaire</option><option value="asc">ASCII</option></select></label>
+<label data-b="uart rs232 rs485">Bits de données
+<select id="nb"><option>5</option><option>6</option><option>7</option><option selected>8</option></select></label>
+<label data-b="uart rs232 rs485">Parité
+<select id="par"><option value="N">Aucune</option><option value="E">Paire</option><option value="O">Impaire</option><option value="M">Mark (toujours 1)</option><option value="S">Space (toujours 0)</option></select></label>
+<label data-b="uart rs232 rs485">Bits de stop
+<select id="stop"><option value="1">1</option><option value="1.5">1,5</option><option value="2">2</option></select></label>
+<label data-b="uart spi i2c">Tension logique
+<select id="vl"><option value="5">5 V</option><option value="lv">3,3 V</option></select></label>
+<label data-b="spi">Mode SPI
+<select id="spim"><option value="0">Mode 0 (CPOL=0, CPHA=0)</option><option value="1">Mode 1 (CPOL=0, CPHA=1)</option><option value="2">Mode 2 (CPOL=1, CPHA=0)</option><option value="3">Mode 3 (CPOL=1, CPHA=1)</option></select></label>
+<label data-b="spi">Ordre des bits
+<select id="bo"><option value="m">MSB en premier</option><option value="l">LSB en premier</option></select></label>
+<label data-b="i2c">Adresse 7 bits (hexa)
+<input id="ad" class="mono" value="50" autocomplete="off" spellcheck="false"></label>
+<label data-b="i2c">Sens
+<select id="rw"><option value="0">Écriture (W)</option><option value="1">Lecture (R)</option></select></label>
+<label data-b="i2c">Réponse à l’adresse
+<select id="ackadr"><option value="a">ACK (esclave présent)</option><option value="n">NACK (absent)</option></select></label>
+<label data-b="i2c">Dernier octet lu
+<select id="lastnack"><option value="y">NACK du maître (norme)</option><option value="n">ACK</option></select></label>
+<label class="wide"><span id="hexlab"></span>
+<input id="hex" class="mono" value="41" autocomplete="off" spellcheck="false"></label>
+<label class="wide" data-b="spi"><span id="hex2lab"></span>
+<input id="hex2" class="mono" value="3C" autocomplete="off" spellcheck="false"></label>
+</form>
+<div class="err" id="err" role="alert"></div>
+</div>
+
+<div class="panel" style="margin-top:16px">
+<div class="scroll"><div id="out"></div></div>
+<div class="legend">
+<span><i style="background:var(--start)"></i>Start / Stop / condition</span>
+<span><i style="background:var(--data)"></i>Données</span>
+<span><i style="background:var(--par)"></i>Parité</span>
+<span><i style="background:var(--addr)"></i>Adresse</span>
+<span><i style="background:var(--rw)"></i>R/W</span>
+<span><i style="background:var(--ack)"></i>ACK/NACK</span>
+<span><i style="background:var(--idle)"></i>Repos</span>
+</div>
+<dl id="info"></dl>
+<h2>Correspondance des valeurs</h2>
+<div class="scroll"><table id="tab" class="mono"></table></div>
+</div>
+</main>
+
+<script>
+(()=>{
+const $=i=>document.getElementById(i),NS="http://www.w3.org/2000/svg";
+const BAUDS=[300,600,1200,2400,4800,9600,14400,19200,28800,38400,57600,115200,230400,460800,921600];
+const OPT={uart:BAUDS,rs232:BAUDS,rs485:BAUDS,spi:[1e5,25e4,5e5,1e6,2e6,4e6,8e6,1e7],i2c:[1e5,4e5,1e6,3.4e6]};
+const DEF={uart:9600,rs232:9600,rs485:9600,spi:1e6,i2c:1e5};
+const DATA={uart:"41",rs232:"41",rs485:"41",spi:"A5",i2c:"A5"};
+const I2CN={1e5:"Standard",4e5:"Fast",1e6:"Fast+",3.4e6:"High-speed"};
+const c2=s=>String(s).replace(".",",");
+const fHz=f=>f>=1e6?c2(f/1e6)+" MHz":f>=1e3?c2(f/1e3)+" kHz":f+" Hz";
+const fT=us=>us>=1000?c2((us/1000).toFixed(us>=1e4?1:2))+" ms":c2(us.toFixed(us<1?3:us<10?2:1))+" µs";
+const EX={hex:"hexa séparés par des espaces, ex. 41 0D",dec:"décimal séparés par des espaces, ex. 65 13",bin:"binaire séparés par des espaces, ex. 01000001",asc:"un caractère = un octet, ex. A"};
+const BASE={uart:"Octets à transmettre",rs232:"Octets à transmettre",rs485:"Octets à transmettre",spi:"Octets MOSI (maître vers esclave)",i2c:"Octets de données (laisser vide pour ne tester que l’adresse)"};
+let prev="hex";
+
+function parse(f,s,nb){
+  const b=[],m=(1<<nb)-1;
+  if(f==="asc"){
+    for(const ch of s){const c=ch.charCodeAt(0);if(c>m)return{err:"Le caractère « "+ch+" » (code "+c+") ne tient pas sur "+nb+" bits."};b.push(c)}
+  }else{
+    const re={hex:/^[0-9a-f]+$/i,dec:/^[0-9]+$/,bin:/^[01]+$/}[f],base={hex:16,dec:10,bin:2}[f];
+    for(const tk of s.trim().split(/[\s,;]+/).filter(Boolean)){
+      let t=tk;if(f==="hex")t=t.replace(/^0x/i,"");if(f==="bin")t=t.replace(/^0b/i,"");
+      if(!re.test(t))return{err:"« "+tk+" » n’est pas une valeur "+{hex:"hexadécimale",dec:"décimale",bin:"binaire"}[f]+" valide."};
+      const v=parseInt(t,base);
+      if(v>m)return{err:"« "+tk+" » ("+v+") ne tient pas sur "+nb+" bits (maximum "+m+")."};
+      b.push(v);
+    }
+  }
+  if(!b.length)return{err:"Entrez au moins une valeur."};
+  if(b.length>8)return{err:"Huit octets au maximum pour garder un tracé lisible."};
+  return{b};
+}
+const comp=a=>{const s=[];a.forEach(v=>{const l=s[s.length-1];l&&l.v===v?l.d++:s.push({v,d:1})});return s};
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+
+function render(S){
+  const LH=62,top=48,x0=118,W=S.W,nl=S.lanes.length;
+  const tot=S.ann.reduce((a,s)=>a+s.d,0),H=top+nl*LH+34,ms=tot*S.u>=1e4;
+  const tl=t=>ms?(t*S.u/1000).toFixed(1):(t*S.u).toFixed(S.u<.5?2:S.u<5?1:0);
+  let h="",x=x0,t=0;
+  S.ann.forEach((s,i)=>{
+    const w=s.d*W;
+    h+=`<rect x="${x}" y="${top}" width="${w}" height="${nl*LH}" fill="var(--${s.c})" opacity="${s.c==="idle"?.06:.11}"/><line class="gl" x1="${x}" y1="${top}" x2="${x}" y2="${H-26}"/>`;
+    if(s.n)h+=`<text class="lab" x="${x+w/2}" y="${top-8}" text-anchor="middle" style="fill:var(--${s.c})">${s.n}</text>`;
+    if(s.v!=null)h+=`<text class="val" x="${x+w/2}" y="${top-24}" text-anchor="middle">${s.v}</text>`;
+    h+=`<text class="lab" x="${x}" y="${H-6}" text-anchor="${i?"middle":"start"}">${tl(t)}</text>`;
+    x+=w;t+=s.d;
+  });
+  h+=`<line class="gl" x1="${x}" y1="${top}" x2="${x}" y2="${H-26}"/><text class="lab" x="${x}" y="${H-6}" text-anchor="end">${tl(t)}</text><text class="lab" x="${x0-8}" y="${H-6}" text-anchor="end">temps (${ms?"ms":"µs"})</text>`;
+  S.lanes.forEach((L,k)=>{
+    const ly=top+k*LH,hi=ly+14,lo=ly+44,Y=v=>(L.inv?!v:!!v)?hi:lo;
+    let d="",yp=null,xx=x0;
+    L.segs.forEach(s=>{const y=Y(s.v),w=s.d*W;d+=(yp===null?`M${xx} ${y}`:yp!==y?` L${xx} ${yp} L${xx} ${y}`:"")+` L${xx+w} ${y}`;yp=y;xx+=w});
+    h+=`<line class="gl" x1="${x0}" y1="${hi}" x2="${x}" y2="${hi}"/><line class="gl" x1="${x0}" y1="${lo}" x2="${x}" y2="${lo}"/>`;
+    if(L.zero)h+=`<line class="gl" x1="${x0}" y1="${(hi+lo)/2}" x2="${x}" y2="${(hi+lo)/2}"/><text class="lab" x="${x0-8}" y="${(hi+lo)/2+4}" text-anchor="end">0 V</text>`;
+    h+=`<text class="val" x="8" y="${ly+33}">${L.n}</text>`;
+    h+=`<text class="val" x="${x0-8}" y="${hi+4}" text-anchor="end">${L.hi}<tspan class="lab"> (${L.inv?0:1})</tspan></text><text class="val" x="${x0-8}" y="${lo+4}" text-anchor="end">${L.lo}<tspan class="lab"> (${L.inv?1:0})</tspan></text>`;
+    h+=`<path class="trace" d="${d}"/>`;
+  });
+  (S.marks||[]).forEach(m=>{h+=`<circle cx="${x0+m.t*W}" cy="${top+m.k*LH+29}" r="4" fill="var(--panel)" stroke="var(--trace)" stroke-width="2"/>`});
+  h+=`<line x1="${x0}" y1="${top}" x2="${x0}" y2="${H-26}" stroke="var(--line)"/>`;
+  const svg=document.createElementNS(NS,"svg");
+  svg.setAttribute("width",x0+tot*W+14);svg.setAttribute("height",H);svg.setAttribute("role","img");
+  svg.setAttribute("aria-label","Chronogramme du bus "+$("bus").selectedOptions[0].text);
+  svg.innerHTML=h;return svg;
+}
+
+function build(){
+  const bus=$("bus").value,err=$("err");err.textContent="";
+  const fixed=bus==="spi"||bus==="i2c",f=$("fmt").value,nb=fixed?8:+$("nb").value,sp=+$("sp").value,Tb=1e6/sp;
+  const V=$("vl").value==="lv"?"+3,3 V":"+5 V";
+  let r=bus==="i2c"&&!$("hex").value.trim()?{b:[]}:parse(f,$("hex").value,nb);
+  if(r.err){err.textContent=r.err;return}
+  const B=r.b;let S,info=[],tab=[];
+  if(bus==="spi"){
+    let m2={b:[]};
+    if($("hex2").value.trim()){m2=parse(f,$("hex2").value,8);if(m2.err){err.textContent="MISO : "+m2.err;return}}
+    const M=B.map((_,i)=>m2.b[i]||0),mode=+$("spim").value,cpol=mode>>1,cph=mode&1,lsb=$("bo").value==="l";
+    const n=8*B.length,tot=2*n+4,cs=[],ck=[],mo=Array(tot).fill(0),mi=Array(tot).fill(0),marks=[];
+    for(let k=0;k<tot;k++){cs.push(k>=2&&k<2*n+3?0:1);ck.push(cpol)}
+    const ann=[{n:"repos",c:"idle",d:2}];
+    if(cph)ann.push({c:"idle",d:1});
+    for(let i=0;i<n;i++){
+      const by=i>>3,bi=lsb?i%8:7-i%8,s=2+2*i+cph;
+      mo[s]=mo[s+1]=(B[by]>>bi)&1;mi[s]=mi[s+1]=(M[by]>>bi)&1;
+      ck[3+2*i]=1-cpol;marks.push({k:1,t:3+2*i+cph});
+      ann.push({n:"b"+bi,c:"data",d:2});
+    }
+    ann.push({n:"repos",c:"idle",d:tot-(2+cph+2*n)});
+    const ln=(nm,a,inv)=>({n:nm,segs:comp(a),hi:V,lo:"0 V"});
+    S={u:Tb/2,W:28,ann,marks,lanes:[ln("CS",cs),ln("SCLK",ck),ln("MOSI",mo),ln("MISO",mi)]};
+    info=[["Période d’horloge",fT(Tb)],["Mode",mode+" (CPOL="+cpol+", CPHA="+cph+")"],["Échantillonnage","front "+(cpol===cph?"montant":"descendant")+" (●)"],["Bits transférés",n+" ("+B.length+" octet"+(B.length>1?"s":"")+")"],["Durée du transfert",fT(n*Tb)],["Chip select","actif au niveau bas"]];
+    tab=B.map((b,i)=>["MOSI "+(i+1),b,8]).concat(M.map((b,i)=>["MISO "+(i+1),b,8]));
+  }else if(bus==="i2c"){
+    const a=$("ad").value.trim().replace(/^0x/i,"");
+    if(!/^[0-9a-f]{1,2}$/i.test(a)||parseInt(a,16)>127){err.textContent="Adresse invalide : 00 à 7F attendu (7 bits).";return}
+    const ad=parseInt(a,16),rw=+$("rw").value,aA=$("ackadr").value==="n"?1:0;
+    const scl=[],sda=[],ann=[],p=(x,y)=>{scl.push(x);sda.push(y)};
+    const bit=(n,c,v)=>{p(0,v);p(1,v);ann.push({n,c,v,d:2})};
+    p(1,1);p(1,1);ann.push({n:"repos",c:"idle",d:2});
+    p(1,0);ann.push({n:"S",c:"start",d:1});
+    for(let j=6;j>=0;j--)bit("A"+j,"addr",(ad>>j)&1);
+    bit("R/W","rw",rw);bit(aA?"NACK":"ACK","ack",aA);
+    if(!aA)B.forEach((b,i)=>{
+      for(let j=7;j>=0;j--)bit("D"+j,"data",(b>>j)&1);
+      const nk=rw&&i===B.length-1&&$("lastnack").value==="y"?1:0;bit(nk?"NACK":"ACK","ack",nk);
+    });
+    p(0,0);p(1,0);p(1,1);ann.push({n:"P",c:"stop",d:3});
+    p(1,1);p(1,1);ann.push({n:"repos",c:"idle",d:2});
+    const ln=(nm,a)=>({n:nm,segs:comp(a),hi:V,lo:"0 V"}),nd=aA?0:B.length;
+    S={u:Tb/2,W:28,ann,lanes:[ln("SCL",scl),ln("SDA",sda)]};
+    info=[["Période SCL",fT(Tb)+" ("+I2CN[sp]+", "+fHz(sp)+")"],["Adresse 7 bits","0x"+ad.toString(16).toUpperCase().padStart(2,"0")+(ad<8||ad>0x77?" (réservée)":"")],["Octet d’adresse envoyé","0x"+((ad<<1)|rw).toString(16).toUpperCase().padStart(2,"0")+" ("+(rw?"lecture":"écriture")+")"],["Cycles d’horloge",(9+9*nd)+" (9 par octet)"],["Durée (S à P)",fT((9+9*nd)*Tb)],["Repos","niveau haut (résistances de rappel)"]];
+    tab=[["Adresse 7 bits",ad,7],["Adresse + R/W",(ad<<1)|rw,8]].concat(B.map((b,i)=>[(rw?"Lu ":"Écrit ")+(i+1),b,8]));
+  }else{
+    const par=$("par").value,stop=+$("stop").value,ann=[],tx=[];
+    const add=(n,c,v,d)=>{ann.push({n,c,v,d});tx.push({v,d})};
+    add("repos","idle",1,1);
+    B.forEach(b=>{
+      add("Start","start",0,1);let ones=0;
+      for(let i=0;i<nb;i++){const x=(b>>i)&1;ones+=x;add("D"+i,"data",x,1)}
+      if(par!=="N")add("P","par",par==="E"?ones%2:par==="O"?1-ones%2:par==="M"?1:0,1);
+      add("Stop","stop",1,stop);
+    });
+    add("repos","idle",1,1);
+    const tot=ann.reduce((a,s)=>a+s.d,0);
+    let lanes,lv;
+    if(bus==="uart"){lanes=[{n:"TX",segs:tx,hi:V,lo:"0 V"}];lv=V.replace("+","")+" TTL"}
+    else if(bus==="rs232"){lanes=[{n:"TX",segs:tx,inv:true,hi:"+12 V",lo:"−12 V",zero:true}];lv="±12 V (signal inversé)"}
+    else{lanes=[{n:"DE",segs:[{v:0,d:1},{v:1,d:tot-2},{v:0,d:1}],hi:"+5 V",lo:"0 V"},{n:"A",segs:tx,inv:true,hi:"+5 V",lo:"0 V"},{n:"B",segs:tx,hi:"+5 V",lo:"0 V"}];lv="paire différentielle A/B, half-duplex"}
+    S={u:Tb,W:56,ann,lanes};
+    const fb=1+nb+(par==="N"?0:1)+stop;
+    info=[["Durée d’un bit",fT(Tb)],["Bits par trame",c2(fb)+" (1 start + "+nb+(par==="N"?"":" + 1 parité")+" + "+c2(stop)+" stop)"],["Durée d’une trame",fT(fb*Tb)],["Débit utile",Math.round(sp*nb/fb)+" bit/s"],["Niveaux",lv]];
+    tab=B.map((b,i)=>["Octet "+(i+1),b,nb]);
+  }
+  $("out").replaceChildren(render(S));
+  $("info").innerHTML=info.map(x=>`<div><dt>${x[0]}</dt><dd class="mono">${esc(x[1])}</dd></div>`).join("");
+  const NM={0:"NUL",7:"BEL",8:"BS",9:"TAB",10:"LF",13:"CR",27:"ESC",32:"espace",127:"DEL"};
+  const asc=b=>NM[b]||(b>32&&b<127?String.fromCharCode(b):"–");
+  $("tab").innerHTML="<thead><tr><th>Rôle</th><th>Hexadécimal</th><th>Décimal</th><th>Binaire</th><th>ASCII</th></tr></thead><tbody>"+tab.map(x=>`<tr><td>${x[0]}</td><td>0x${x[1].toString(16).toUpperCase().padStart(2,"0")}</td><td>${x[1]}</td><td>${x[1].toString(2).padStart(x[2],"0")}</td><td>${esc(asc(x[1]))}</td></tr>`).join("")+"</tbody>";
+}
+
+function labels(){
+  const bus=$("bus").value,f=$("fmt").value;
+  $("hexlab").textContent=BASE[bus]+" · "+EX[f];
+  $("hex2lab").textContent="Octets MISO (esclave vers maître), 00 si vide · même format";
+  $("splab").textContent=bus==="spi"?"Fréquence d’horloge SCLK":bus==="i2c"?"Fréquence SCL":"Vitesse (bauds)";
+}
+function onBus(){
+  const bus=$("bus").value;
+  document.querySelectorAll("[data-b]").forEach(e=>e.classList.toggle("off",!e.dataset.b.split(" ").includes(bus)));
+  $("sp").innerHTML=OPT[bus].map(v=>`<option value="${v}"${v===DEF[bus]?" selected":""}>${bus==="i2c"?I2CN[v]+" · "+fHz(v):bus==="spi"?fHz(v):v}</option>`).join("");
+  $("fmt").value="hex";prev="hex";
+  $("hex").value=DATA[bus];
+  labels();build();
+}
+function onFmt(){
+  const f=$("fmt").value,nb=["spi","i2c"].includes($("bus").value)?8:+$("nb").value;
+  ["hex","hex2"].forEach(i=>{
+    const r=parse(prev,$(i).value,nb);
+    $(i).value=r.b?r.b.map(v=>f==="hex"?v.toString(16).toUpperCase().padStart(2,"0"):f==="dec"?""+v:f==="bin"?v.toString(2).padStart(nb,"0"):String.fromCharCode(v)).join(f==="asc"?"":" "):"";
+  });
+  prev=f;labels();build();
+}
+$("f").addEventListener("input",e=>{e.target.id==="bus"?onBus():e.target.id==="fmt"?onFmt():build()});
+onBus();
+})();
+</script>
+</body>
+</html>
