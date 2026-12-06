@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz – Logique câblée combinatoire</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#5d6678; --border:#d9dde5;
+  --accent:#2457d6; --ok:#1a8f4c; --okbg:#e6f6ec; --ko:#c62828; --kobg:#fdeaea; --part:#b26a00; --partbg:#fff3df; --code:#eef1f6;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#14171d; --card:#1d222b; --text:#e8ebf1; --muted:#9aa3b5; --border:#333a47;
+    --accent:#6c9bff; --ok:#4cc27f; --okbg:#173325; --ko:#ff7b7b; --kobg:#3a1c1c; --part:#ffb54d; --partbg:#3a2b12; --code:#262c37;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:780px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.5rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:.95rem;margin:0 0 2px;color:var(--accent);letter-spacing:.03em}
+.card .qt{font-weight:700;text-transform:uppercase;font-size:.9rem;margin:0 0 8px}
+.card p{margin:0 0 8px}
+.ctx{font-style:italic;color:var(--muted)}
+.ov{text-decoration:overline;text-decoration-thickness:1.5px}
+.opts label{display:block;padding:6px 8px;border-radius:6px;cursor:pointer}
+.opts label:hover{background:var(--code)}
+.opts input{margin-right:8px}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+input[type=text],select{padding:8px 10px;font:inherit;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text)}
+input[type=text]{width:120px;font-family:ui-monospace,Menlo,Consolas,monospace}
+input[type=text]:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button{font:inherit;padding:10px 18px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+button.sec{background:transparent;color:var(--accent)}
+.svgwrap{overflow-x:auto;margin:6px 0 10px}
+svg{max-width:100%;height:auto}
+.gates{display:flex;gap:18px;flex-wrap:wrap}
+.gates>div{text-align:center}
+table.tt{border-collapse:collapse;margin:6px 0;font-family:ui-monospace,Menlo,Consolas,monospace}
+table.tt th,table.tt td{border:1px solid var(--border);padding:3px 12px;text-align:center}
+table.tt th{background:var(--code)}
+table.tt tr.hl td{background:var(--partbg)}
+#result{display:none}
+.score{font-size:2rem;font-weight:700;margin:0}
+.item{border-left:5px solid var(--border)}
+.item.ok{border-left-color:var(--ok)}
+.item.part{border-left-color:var(--part)}
+.item.ko{border-left-color:var(--ko)}
+.badge{display:inline-block;padding:1px 8px;border-radius:99px;font-size:.85rem;margin-left:8px}
+.badge.ok{background:var(--okbg);color:var(--ok)}
+.badge.part{background:var(--partbg);color:var(--part)}
+.badge.ko{background:var(--kobg);color:var(--ko)}
+.exp{margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.95rem}
+.exp ul{margin:4px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Quiz : logique câblée combinatoire</h1>
+  <p class="sub">10 questions, une note sur 10, corrigé détaillé à la fin. Les valeurs et les schémas changent à chaque nouveau test.<br>
+  Notations : <b>·</b> = ET, <b>+</b> = OU, une barre au-dessus = NON. Symboles européens : <b>&amp;</b> = ET, <b>≥1</b> = OU, <b>1</b> = NON,
+  un petit cercle sur une sortie = inversion (NON-ET, NON-OU).<br>
+  Continuez à vous entraîner (en conditions d’examen, c’est-à-dire avec calculatrice, papier, stylo) jusqu’à obtenir 100 % de réussite.</p>
+
+  <div id="quiz"></div>
+
+  <div class="btns" id="actions">
+    <button type="button" id="submit">Valider et voir ma note</button>
+    <button type="button" class="sec" id="restart">Nouveau test</button>
+  </div>
+
+  <div id="result">
+    <div class="card"><p class="score" id="score"></p><p id="comment"></p></div>
+    <h2 style="margin:18px 0 10px">Corrigé</h2>
+    <div id="corrige"></div>
+    <div class="btns"><button type="button" id="restart2">Refaire un test avec d’autres valeurs</button></div>
+  </div>
+</main>
+
+<script>
+/* ================= Outils généraux ================= */
+const $ = s => document.querySelector(s);
+const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+const pick = a => a[rnd(0, a.length - 1)];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const ctx = t => `<span class="ctx">${t}</span><br>`;
+
+/* ================= Arbres logiques ================= */
+const GT = ['AND', 'OR', 'NAND', 'NOR'];
+const GF = { AND: 'ET', OR: 'OU', NOT: 'NON', NAND: 'NON-ET', NOR: 'NON-OU' };
+const GNAME = { AND: 'ET (AND)', OR: 'OU (OR)', NOT: 'NON (NOT)', NAND: 'NON-ET (NAND)', NOR: 'NON-OU (NOR)' };
+const V = n => ({ t: 'VAR', name: n });
+const NOT = x => ({ t: 'NOT', c: [x] });
+const G = (t, ...c) => ({ t, c });
+const ov = x => `<span class="ov">${x}</span>`;
+
+function evalT(n, env) {
+  switch (n.t) {
+    case 'VAR': return env[n.name];
+    case 'NOT': return 1 - evalT(n.c[0], env);
+    case 'AND': return n.c.every(c => evalT(c, env)) ? 1 : 0;
+    case 'OR': return n.c.some(c => evalT(c, env)) ? 1 : 0;
+    case 'NAND': return n.c.every(c => evalT(c, env)) ? 0 : 1;
+    case 'NOR': return n.c.some(c => evalT(c, env)) ? 0 : 1;
+  }
+}
+const envOf = (names, r) => { const e = {}; names.forEach((n, i) => { e[n] = (r >> (names.length - 1 - i)) & 1; }); return e; };
+const ttOf = (tree, names) => [...Array(1 << names.length)].map((_, r) => evalT(tree, envOf(names, r)));
+
+/* équation (· = ET, + = OU, barre = NON) */
+function eq(n) {
+  const andJoin = c => c.map(x => x.t === 'OR' ? `(${eq(x)})` : eq(x)).join('·');
+  switch (n.t) {
+    case 'VAR': return n.name;
+    case 'NOT': return ov(eq(n.c[0]));
+    case 'AND': return andJoin(n.c);
+    case 'OR': return n.c.map(eq).join(' + ');
+    case 'NAND': return ov(andJoin(n.c));
+    case 'NOR': return ov(n.c.map(eq).join(' + '));
+  }
+}
+
+/* variantes erronées (tables de vérité toutes différentes) */
+const nodesOf = (n, parent = null, out = []) => { out.push({ node: n, parent }); if (n.c) n.c.forEach(c => nodesOf(c, n, out)); return out; };
+function mutate(tree) {
+  const t = JSON.parse(JSON.stringify(tree)), L = nodesOf(t);
+  const gates = L.filter(x => GT.includes(x.node.t)), leaves = L.filter(x => x.node.t === 'VAR');
+  if (gates.length && Math.random() < 0.5) { const g = pick(gates).node; g.t = pick(GT.filter(k => k !== g.t)); }
+  else {
+    const x = pick(leaves);
+    if (x.parent && x.parent.t === 'NOT') { const p = x.parent; p.t = 'VAR'; p.name = x.node.name; delete p.c; }
+    else { const cp = { t: 'VAR', name: x.node.name }; x.node.t = 'NOT'; x.node.c = [cp]; delete x.node.name; }
+  }
+  return t;
+}
+function wrongVariants(tree, names, k = 3) {
+  const seenTT = new Set([ttOf(tree, names).join('')]), seenEq = new Set([eq(tree)]), out = [];
+  for (let i = 0; i < 500 && out.length < k; i++) {
+    let m = mutate(tree);
+    if (Math.random() < 0.3) m = mutate(m);
+    const tt = ttOf(m, names).join(''), e = eq(m);
+    if (seenTT.has(tt) || seenEq.has(e)) continue;
+    seenTT.add(tt); seenEq.add(e); out.push(m);
+  }
+  if (out.length < k) throw new Error('variantes insuffisantes');
+  return out;
+}
+function randTree(names) {
+  for (;;) {
+    const t1 = pick(GT), t2 = pick(GT), leaves = names.map(V);
+    if (Math.random() < 0.55) { const k = rnd(0, leaves.length - 1); leaves[k] = NOT(leaves[k]); }
+    let tree;
+    if (names.length === 2) tree = G(t1, leaves[0], leaves[1]);
+    else tree = Math.random() < 0.5 ? G(t2, G(t1, leaves[0], leaves[1]), leaves[2]) : G(t2, leaves[0], G(t1, leaves[1], leaves[2]));
+    const tt = ttOf(tree, names);
+    if (tt.some(x => x) && tt.some(x => !x)) return tree;
+  }
+}
+function ttHtml(tree, names, out, hl = []) {
+  let rows = '';
+  for (let r = 0; r < (1 << names.length); r++) {
+    const env = envOf(names, r);
+    rows += `<tr class="${hl.includes(r) ? 'hl' : ''}">${names.map(n => `<td>${env[n]}</td>`).join('')}<td><b>${evalT(tree, env)}</b></td></tr>`;
+  }
+  return `<table class="tt"><tr>${names.map(n => `<th>${n}</th>`).join('')}<th>${out}</th></tr>${rows}</table>`;
+}
+function pickRows(tree, names, count) {
+  const n = 1 << names.length;
+  for (;;) {
+    const rows = shuffle([...Array(n).keys()]).slice(0, count);
+    const vals = rows.map(r => evalT(tree, envOf(names, r)));
+    if (vals.some(x => x) && vals.some(x => !x)) return rows.sort((a, b) => a - b);
+  }
+}
+const rowLabel = (names, r, out) => `${names.map(n => `${n} = ${envOf(names, r)[n]}`).join(', ')} → ${out} =`;
+function steps(tree) {
+  const out = [];
+  (function walk(n) { if (n.t === 'VAR') return; n.c.forEach(walk); out.push(`porte ${GF[n.t]} : ${eq(n)}`); })(tree);
+  return out;
+}
+
+/* ================= Dessin SVG ================= */
+const wire = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`;
+const T = (x, y, html, anchor = 'middle', size = 15) => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" fill="currentColor">${html}</text>`;
+const term = (x, y) => `<circle cx="${x}" cy="${y}" r="4.5" style="fill:var(--card)" stroke="currentColor" stroke-width="2"/>`;
+const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="4.5" fill="currentColor"/>`;
+const svgWrap = (w, h, inner, aria) =>
+  `<div class="svgwrap"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${aria}" style="color:var(--text)">${inner}</svg></div>`;
+
+/* ----- logigramme (symboles européens) ----- */
+const SYM = { AND: '&amp;', NAND: '&amp;', OR: '≥1', NOR: '≥1', NOT: '1' };
+const GW = 115, X0 = 50;
+const depthOf = n => n.t === 'VAR' ? 0 : 1 + Math.max(...n.c.map(depthOf));
+function layout(n, top) {
+  if (n.t === 'VAR') { n.y = top + 13; n.ext = 26; return; }
+  let cur = top;
+  n.c.forEach(c => { layout(c, cur); cur += c.ext; });
+  const ys = n.c.map(c => c.y);
+  n.y = (ys[0] + ys[ys.length - 1]) / 2;
+  if (n.t === 'NOT') { n.h = 30; n.ext = Math.max(cur - top, 34); }
+  else { n.h = Math.max(40, ys[ys.length - 1] - ys[0] + 24); n.ext = Math.max(cur - top, n.h + 2); }
+}
+function drawTree(root, outLabel) {
+  const t = JSON.parse(JSON.stringify(root));
+  layout(t, 10);
+  let s = '';
+  (function draw(n) {
+    if (n.t === 'VAR') { s += term(X0, n.y) + T(X0 - 12, n.y + 5, n.name, 'end'); n.outX = X0; return; }
+    n.c.forEach(draw);
+    const dep = depthOf(n), cx = X0 + 60 + (dep - 1) * GW, left = cx - 25, right = cx + 25;
+    const neg = n.t === 'NOT' || n.t === 'NAND' || n.t === 'NOR';
+    n.c.forEach(c => { s += wire(c.outX, c.y, left, c.y); });
+    s += `<rect x="${left}" y="${n.y - n.h / 2}" width="50" height="${n.h}" style="fill:var(--card)" stroke="currentColor" stroke-width="2"/>`;
+    s += T(cx, n.y + 6, SYM[n.t], 'middle', 16);
+    if (neg) { s += `<circle cx="${right + 5}" cy="${n.y}" r="5" style="fill:var(--card)" stroke="currentColor" stroke-width="2"/>`; n.outX = right + 10; }
+    else n.outX = right;
+    n.cx = cx;
+  })(t);
+  const xe = t.outX + 45;
+  s += wire(t.outX, t.y, xe, t.y) + term(xe, t.y) + T(xe + 12, t.y + 5, outLabel, 'start');
+  return svgWrap(xe + 50, t.ext + 20, s, 'Logigramme');
+}
+
+/* ----- schéma à interrupteurs ----- */
+const SW = (n, nc = false) => ({ t: 'SW', name: n, nc });
+const SER = (...c) => ({ t: 'SER', c });
+const PAR = (...c) => ({ t: 'PAR', c });
+function netMeasure(n) {
+  if (n.t === 'SW') { n.w = 60; n.u = 20; n.d = 30; return; }
+  n.c.forEach(netMeasure);
+  if (n.t === 'SER') { n.w = n.c.reduce((s, c) => s + c.w, 0); n.u = Math.max(...n.c.map(c => c.u)); n.d = Math.max(...n.c.map(c => c.d)); return; }
+  let y = 0; n.ys = [];
+  n.c.forEach((c, i) => { if (i > 0) y += n.c[i - 1].d + c.u + 8; n.ys.push(y); });
+  n.w = Math.max(...n.c.map(c => c.w)) + 20; n.u = n.c[0].u; n.d = y + n.c[n.c.length - 1].d;
+}
+function netDraw(n, x, y) {
+  if (n.t === 'SW') {
+    let s = wire(x, y, x + 10, y) + wire(x + 50, y, x + 60, y) + dot(x + 10, y) + dot(x + 50, y);
+    if (n.nc) {
+      s += wire(x + 10, y, x + 50, y - 12) + wire(x + 50, y - 12, x + 50, y);
+      s += T(x + 30, y + 26, n.name) + wire(x + 25, y + 11, x + 35, y + 11);
+    } else {
+      s += wire(x + 10, y, x + 42, y - 13);
+      s += T(x + 30, y + 26, n.name);
+    }
+    return s;
+  }
+  if (n.t === 'SER') { let cx = x, s = ''; n.c.forEach(c => { s += netDraw(c, cx, y); cx += c.w; }); return s; }
+  let s = wire(x, y, x, y + n.ys[n.ys.length - 1]) + wire(x + n.w, y, x + n.w, y + n.ys[n.ys.length - 1]);
+  n.c.forEach((c, i) => {
+    const by = y + n.ys[i];
+    s += wire(x, by, x + 10, by) + wire(x + 10 + c.w, by, x + n.w, by) + netDraw(c, x + 10, by);
+    if (i < n.c.length - 1) s += dot(x, by) + dot(x + n.w, by);
+  });
+  return s;
+}
+function circuitSvg(net) {
+  netMeasure(net);
+  const x0 = 100, yT = 24 + net.u, xR = x0 + net.w + 40, yB = yT + net.d + 60, ym = (yT + yB) / 2;
+  let s = wire(60, yT, x0, yT) + wire(x0 + net.w, yT, xR, yT) + wire(60, yT, 60, yB) + wire(xR, yT, xR, yB) + wire(60, yB, xR, yB);
+  s += netDraw(net, x0, yT);
+  s += `<circle cx="60" cy="${ym}" r="16" style="fill:var(--card)" stroke="currentColor" stroke-width="2"/>
+         ${T(60, ym - 3.5, '+', 'middle', 14)}${T(60, ym + 12, '−', 'middle', 14)}`;
+  s += `<circle cx="${xR}" cy="${ym}" r="16" style="fill:var(--card)" stroke="currentColor" stroke-width="2"/>
+         ${wire(xR - 11.3, ym - 11.3, xR + 11.3, ym + 11.3)}${wire(xR - 11.3, ym + 11.3, xR + 11.3, ym - 11.3)}${T(xR + 26, ym + 5, 'L', 'start')}`;
+  return svgWrap(xR + 60, yB + 30, s, 'Montage à interrupteurs et lampe');
+}
+function toLogic(n) {
+  if (n.t === 'SW') return n.nc ? NOT(V(n.name)) : V(n.name);
+  return { t: n.t === 'SER' ? 'AND' : 'OR', c: n.c.map(toLogic) };
+}
+function netLeaves(n, out = []) { if (n.t === 'SW') out.push(n); else n.c.forEach(c => netLeaves(c, out)); return out; }
+function randNet(forceNC, minVars) {
+  const a = 'a', b = 'b', c = 'c';
+  const shapes = [
+    [2, () => SER(SW(a), SW(b))], [2, () => PAR(SW(a), SW(b))],
+    [3, () => SER(PAR(SW(a), SW(b)), SW(c))], [3, () => PAR(SER(SW(a), SW(b)), SW(c))],
+    [3, () => SER(SW(a), SW(b), SW(c))], [3, () => PAR(SW(a), SW(b), SW(c))],
+    [3, () => SER(SW(a), PAR(SW(b), SW(c)))], [3, () => PAR(SW(a), SER(SW(b), SW(c)))]
+  ].filter(s => s[0] >= minVars);
+  for (;;) {
+    const n = pick(shapes)[1](), leaves = netLeaves(n);
+    leaves.forEach(l => { l.nc = Math.random() < 0.35; });
+    if (forceNC && !leaves.some(l => l.nc)) continue;
+    const names = [...new Set(leaves.map(l => l.name))].sort(), tt = ttOf(toLogic(n), names);
+    if (tt.some(x => x) && tt.some(x => !x)) return { net: n, names };
+  }
+}
+
+/* ================= Questions ================= */
+
+/* Q1 : schéma à interrupteurs → équation */
+function q1() {
+  const { net, names } = randNet(false, 2), L = toLogic(net);
+  const all = shuffle([{ t: L, ok: true }, ...wrongVariants(L, names).map(t => ({ t, ok: false }))]);
+  return {
+    title: 'Schéma à interrupteurs et équation', vis: circuitSvg(net),
+    text: `${ctx('Vous testez un montage d’éclairage à interrupteurs, dessinés au repos (non actionnés).')}
+           La lampe L s’allume lorsque le circuit est fermé entre le + et le −. Une variable vaut 1 quand l’interrupteur est actionné ;
+           un contact à ouverture (dessiné fermé, noté avec une barre) conduit tant que la variable vaut 0.<br>Quelle est l’équation de L ?`,
+    parts: [{ kind: 'choice', label: '', options: all.map(o => `L = ${eq(o.t)}`), ans: all.findIndex(o => o.ok) }],
+    exp: `Interrupteurs en <b>série</b> ⇒ ET (·) ; en <b>parallèle</b> ⇒ OU (+) ; contact à ouverture ⇒ NON (barre). On lit le schéma de gauche à droite :
+          <b>L = ${eq(L)}</b>.${ttHtml(L, names, 'L')}`
+  };
+}
+
+/* Q2 : schéma à interrupteurs → valeurs de L */
+function q2() {
+  const { net, names } = randNet(true, 3), L = toLogic(net), rows = pickRows(L, names, 3);
+  return {
+    title: 'Schéma à interrupteurs et table de vérité', vis: circuitSvg(net),
+    text: `${ctx('Vous vérifiez un montage de signalisation à interrupteurs, dessinés au repos.')}
+           Donner l’état de la lampe L (1 = allumée, 0 = éteinte) pour chaque combinaison. Un contact à ouverture conduit tant que sa variable vaut 0.`,
+    parts: rows.map(r => ({ kind: 'select', label: rowLabel(names, r, 'L'), options: ['0', '1'], ans: String(evalT(L, envOf(names, r))) })),
+    exp: `Équation : <b>L = ${eq(L)}</b> (série ⇒ ET, parallèle ⇒ OU, contact à ouverture ⇒ NON). Table de vérité complète (lignes demandées en couleur) :${ttHtml(L, names, 'L', rows)}`
+  };
+}
+
+/* Q3 : reconnaître des symboles de portes */
+function q3() {
+  const types = shuffle(['AND', 'OR', 'NOT', 'NAND', 'NOR']).slice(0, 3);
+  const html = '<div class="gates">' + types.map((t, i) =>
+    `<div><b>Porte ${i + 1}</b>${drawTree(t === 'NOT' ? NOT(V('A')) : G(t, V('A'), V('B')), 'S')}</div>`).join('') + '</div>';
+  return {
+    title: 'Symboles des portes logiques', vis: html,
+    text: `${ctx('Vous lisez le schéma logique d’une carte de contrôle (symboles européens).')}Identifier chacune des trois portes.`,
+    parts: types.map((t, i) => ({ kind: 'select', label: `Porte ${i + 1} :`, options: Object.values(GNAME), ans: GNAME[t] })),
+    exp: `Dans les symboles européens, le rectangle porte la fonction : <b>&amp;</b> = ET, <b>≥1</b> = OU, <b>1</b> = NON (un seul fil d’entrée).
+          Un petit cercle sur la sortie signifie que le résultat est inversé.<ul>${types.map((t, i) =>
+            `<li>Porte ${i + 1} : ${t === 'NOT' ? 'rectangle « 1 » avec cercle' : `rectangle « ${t.endsWith('ND') || t === 'AND' ? '&amp;' : '≥1'} »${t.startsWith('N') ? ' avec cercle' : ' sans cercle'}`} ⇒ <b>${GNAME[t]}</b>.</li>`).join('')}</ul>`
+  };
+}
+
+/* Q4 : table de vérité → porte et équation */
+function q4() {
+  const t = pick(GT), tree = G(t, V('A'), V('B')), names = ['A', 'B'];
+  const eqs = GT.map(k => ({ k, h: `S = ${eq(G(k, V('A'), V('B')))}` }));
+  const why = { AND: 'S = 1 uniquement quand A = 1 et B = 1', OR: 'S = 0 uniquement quand A = 0 et B = 0',
+                NAND: 'S = 0 uniquement quand A = 1 et B = 1', NOR: 'S = 1 uniquement quand A = 0 et B = 0' };
+  return {
+    title: 'Table de vérité d’une porte', vis: ttHtml(tree, names, 'S'),
+    text: `${ctx('Vous analysez une porte logique inconnue en relevant ses sorties.')}Voici la table de vérité mesurée. Quelle est la porte, et quelle est son équation ?`,
+    parts: [
+      { kind: 'select', label: 'Porte :', options: Object.values(GNAME), ans: GNAME[t] },
+      { kind: 'choice', label: 'Équation :', options: eqs.map(e => e.h), ans: eqs.findIndex(e => e.k === t) }
+    ],
+    exp: `${why[t]} : c’est une porte <b>${GNAME[t]}</b>, d’équation <b>S = ${eq(tree)}</b>.`
+  };
+}
+
+/* Q5 : logigramme → équation */
+function q5() {
+  const names = ['A', 'B', 'C'], tree = randTree(names);
+  const all = shuffle([{ t: tree, ok: true }, ...wrongVariants(tree, names).map(t => ({ t, ok: false }))]);
+  return {
+    title: 'Logigramme et équation', vis: drawTree(tree, 'S'),
+    text: `${ctx('Vous relevez le schéma logique d’un module de sécurité.')}Quelle est l’équation de la sortie S ?`,
+    parts: [{ kind: 'choice', label: '', options: all.map(o => `S = ${eq(o.t)}`), ans: all.findIndex(o => o.ok) }],
+    exp: `On écrit la sortie de chaque porte, de gauche à droite :<ul>${steps(tree).map(s => `<li>${s}</li>`).join('')}</ul>Donc <b>S = ${eq(tree)}</b>.${ttHtml(tree, names, 'S')}`
+  };
+}
+
+/* Q6 : logigramme → valeurs de S */
+function q6() {
+  const names = ['A', 'B', 'C'], tree = randTree(names), rows = pickRows(tree, names, 3);
+  return {
+    title: 'Logigramme et table de vérité', vis: drawTree(tree, 'S'),
+    text: `${ctx('Vous testez un module de sécurité avec des niveaux logiques imposés sur ses entrées.')}Donner la valeur de la sortie S pour chaque combinaison.`,
+    parts: rows.map(r => ({ kind: 'select', label: rowLabel(names, r, 'S'), options: ['0', '1'], ans: String(evalT(tree, envOf(names, r))) })),
+    exp: `Équation : <b>S = ${eq(tree)}</b>. On propage les niveaux porte par porte :<ul>${steps(tree).map(s => `<li>${s}</li>`).join('')}</ul>Table de vérité complète (lignes demandées en couleur) :${ttHtml(tree, names, 'S', rows)}`
+  };
+}
+
+/* Q7 : théorème de De Morgan */
+function q7() {
+  const [x, y] = pick([['A', 'B'], ['E1', 'E2'], ['X', 'Y']]), names = [x, y], a = V(x), b = V(y);
+  const pool = [G('AND', a, b), G('OR', a, b), G('NAND', a, b), G('NOR', a, b), G('AND', NOT(a), NOT(b)), G('OR', NOT(a), NOT(b)),
+                G('AND', NOT(a), b), G('AND', a, NOT(b)), G('OR', NOT(a), b), G('OR', a, NOT(b))].map(t => ({ t, tt: ttOf(t, names).join(''), e: eq(t) }));
+  const given = pool[pick([2, 3, 4, 5])], right = pool.find(p => p.tt === given.tt && p.e !== given.e);
+  const wrong = shuffle(pool.filter(p => p.tt !== given.tt)).slice(0, 3);
+  const all = shuffle([{ ...right, ok: true }, ...wrong.map(w => ({ ...w, ok: false }))]);
+  return {
+    title: 'Théorème de De Morgan',
+    text: `${ctx('Vous simplifiez le schéma d’un module de sécurité pour économiser des portes.')}
+           Quelle expression est équivalente à <b>S = ${given.e}</b> ?`,
+    parts: [{ kind: 'choice', label: '', options: all.map(o => `S = ${o.e}`), ans: all.findIndex(o => o.ok) }],
+    exp: `Théorème de De Morgan : ${ov(`${x}·${y}`)} = ${ov(x)} + ${ov(y)} et ${ov(`${x} + ${y}`)} = ${ov(x)}·${ov(y)}.
+          On casse la barre : le ET devient OU (et inversement), et chaque variable est complémentée.<br>
+          Ici <b>S = ${given.e} = ${right.e}</b>.${ttHtml(right.t, names, 'S')}`
+  };
+}
+
+/* Q8 : nombre de combinaisons donnant S = 1 */
+function q8() {
+  const names = ['A', 'B', 'C'], tree = randTree(names), tt = ttOf(tree, names), n1 = tt.filter(x => x).length;
+  const rows = tt.map((v, r) => v ? r : -1).filter(r => r >= 0);
+  return {
+    title: 'Exploiter une équation', 
+    text: `${ctx('Vous vérifiez un module de verrouillage à partir de son équation.')}
+           <div style="margin:8px 0"><b>S = ${eq(tree)}</b></div>Combien de combinaisons des 3 entrées A, B, C (sur 8) donnent S = 1 ?`,
+    parts: [{ kind: 'num', label: 'Nombre de combinaisons :', ans: n1 }],
+    exp: `On évalue l’équation pour les 8 combinaisons : S = 1 pour <b>${n1}</b> d’entre elles (lignes en couleur).${ttHtml(tree, names, 'S', rows)}`
+  };
+}
+
+/* ----- exemple concret (Q9 et Q10) ----- */
+function makeScenario() {
+  if (Math.random() < 0.5) {
+    const three = Math.random() < 0.6;
+    const sensors = three ? ['A', 'B', 'C'] : ['A', 'B'], names = [...sensors, 'R'];
+    const tree = G('AND', G('OR', ...sensors.map(V)), NOT(V('R')));
+    return {
+      names, tree, out: 'S',
+      ctx: 'Technicien chez CITADEL, vous câblez l’alarme d’une habitation.',
+      text: `Capteur A sur la porte, capteur B sur la fenêtre 1${three ? ', capteur C sur la fenêtre 2' : ''} : chacun renvoie 1 en cas d’intrusion.
+             Le contact R (clé du propriétaire) vaut 0 quand l’alarme est active et 1 quand elle est inactive.
+             La sirène S doit sonner (S = 1) dès qu’un capteur détecte une intrusion alors que l’alarme est active.`,
+      exp: `Une intrusion est détectée si l’un des capteurs vaut 1 : ${sensors.join(' + ')}. L’alarme est active quand R = 0, d’où la condition ${ov('R')}.
+            Les deux conditions doivent être réunies (ET) : <b>S = (${sensors.join(' + ')})·${ov('R')}</b>.`
+    };
+  }
+  const names = ['B', 'A', 'H', 'K', 'V'];
+  const tree = G('AND', V('B'), G('OR', G('AND', V('A'), V('H')), V('K')), NOT(V('V')));
+  return {
+    names, tree, out: 'G',
+    ctx: 'Administrateur d’une salle serveur, vous câblez le contrôle d’accès de la porte.',
+    text: `La gâche G déverrouille la porte (G = 1) si le badge est valide (B = 1) ET si l’utilisateur est autorisé pour cette salle (A = 1) et dans sa plage horaire (H = 1),
+           OU s’il utilise la clé administrateur (K = 1) ; et seulement si le verrouillage d’urgence n’est pas activé (V = 1 signifie verrouillage activé).`,
+    exp: `Il faut : un badge valide (B), ET (autorisation ET plage horaire : A·H, OU clé administrateur K), ET pas de verrouillage d’urgence (${ov('V')}).
+          <b>G = B·(A·H + K)·${ov('V')}</b>.`
+  };
+}
+
+/* Q9 : équation du cas concret */
+function q9(sc) {
+  const all = shuffle([{ t: sc.tree, ok: true }, ...wrongVariants(sc.tree, sc.names).map(t => ({ t, ok: false }))]);
+  return {
+    title: 'Cas concret : l’équation', 
+    text: `${ctx(sc.ctx)}${sc.text}<br>Quelle est l’équation de ${sc.out} ?`,
+    parts: [{ kind: 'choice', label: '', options: all.map(o => `${sc.out} = ${eq(o.t)}`), ans: all.findIndex(o => o.ok) }],
+    exp: `${sc.exp}${drawTree(sc.tree, sc.out)}`
+  };
+}
+
+/* Q10 : schéma logique du cas concret */
+function q10(sc) {
+  const all = shuffle([{ t: sc.tree, ok: true }, ...wrongVariants(sc.tree, sc.names).map(t => ({ t, ok: false }))]);
+  return {
+    title: 'Cas concret : le schéma logique',
+    text: `${ctx(sc.ctx)}On retient l’équation <b>${sc.out} = ${eq(sc.tree)}</b>. Quel schéma logique la réalise ?`,
+    parts: [{ kind: 'choice', label: '', options: all.map((o, i) => `<b>Schéma ${i + 1}</b>${drawTree(o.t, sc.out)}`),
+              shorts: all.map((o, i) => `Schéma ${i + 1}`), ans: all.findIndex(o => o.ok) }],
+    exp: `On traduit l’équation en portes, en respectant les parenthèses : ${steps(sc.tree).map(s => s).join(' ; ')}.<br>
+          Le bon schéma est le <b>schéma ${all.findIndex(o => o.ok) + 1}</b>.`
+  };
+}
+
+/* ================= Application ================= */
+let questions = [];
+const retry = f => { for (let i = 0; i < 100; i++) { try { return f(); } catch (e) { /* nouveau tirage */ } } throw new Error('génération impossible'); };
+
+function renderPart(p, i, j) {
+  const id = `q${i}_${j}`;
+  if (p.kind === 'num') return `<div class="row"><span>${p.label}</span><input type="text" id="${id}" inputmode="numeric" autocomplete="off" aria-label="Réponse"></div>`;
+  if (p.kind === 'select') return `<div class="row"><span>${p.label}</span><select id="${id}" aria-label="Réponse"><option value="">—</option>${p.options.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select></div>`;
+  return `<div>${p.label ? `<b>${p.label}</b>` : ''}<div class="opts">${p.options.map((o, k) => `<label><input type="radio" name="${id}" value="${k}">${o}</label>`).join('')}</div></div>`;
+}
+function renderQuestion(q, i) {
+  return `<div class="card"><h2>Question ${i + 1} / 10</h2><p class="qt">${q.title}</p><p>${q.text}</p>${q.vis || ''}${q.parts.map((p, j) => renderPart(p, i, j)).join('')}</div>`;
+}
+
+function newTest() {
+  const sc = retry(makeScenario);
+  questions = [q1, q2, q3, q4, q5, q6, q7, q8, () => q9(sc), () => q10(sc)].map(retry);
+  $('#quiz').innerHTML = questions.map(renderQuestion).join('');
+  $('#result').style.display = 'none';
+  $('#actions').style.display = 'flex';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function grade(q, i) {
+  let ok = 0; const user = [], ans = [];
+  q.parts.forEach((p, j) => {
+    const id = `q${i}_${j}`, lab = p.label ? p.label + ' ' : '';
+    let good, u, a;
+    if (p.kind === 'num') {
+      const el = $('#' + id); el.disabled = true;
+      const raw = el.value.trim();
+      good = /^\d+$/.test(raw) && parseInt(raw, 10) === p.ans; u = raw ? esc(raw) : '(vide)'; a = String(p.ans);
+    } else if (p.kind === 'select') {
+      const el = $('#' + id); el.disabled = true;
+      good = el.value === p.ans; u = el.value ? esc(el.value) : '(vide)'; a = esc(p.ans);
+    } else {
+      const els = [...document.querySelectorAll(`[name="${id}"]`)];
+      els.forEach(e => { e.disabled = true; });
+      const sel = els.find(e => e.checked), k = sel ? +sel.value : -1;
+      good = k === p.ans;
+      u = k < 0 ? '(aucune réponse)' : (p.shorts ? p.shorts[k] : p.options[k]);
+      a = p.shorts ? p.shorts[p.ans] : p.options[p.ans];
+    }
+    if (good) ok++;
+    user.push(`${lab}${u}`); ans.push(`${lab}<b>${a}</b>`);
+  });
+  return { pts: ok / q.parts.length, user: user.join('<br>'), ans: ans.join('<br>') };
+}
+
+function submit() {
+  let total = 0, html = '';
+  questions.forEach((q, i) => {
+    const g = grade(q, i);
+    total += g.pts;
+    const cls = g.pts === 1 ? 'ok' : g.pts > 0 ? 'part' : 'ko';
+    const txt = g.pts === 1 ? 'Correct' : g.pts > 0 ? 'Partiellement correct' : 'Incorrect';
+    html += `<div class="card item ${cls}">
+      <h2>Question ${i + 1} / 10<span class="badge ${cls}">${txt}</span></h2>
+      <p class="qt">${q.title}</p>
+      <p>${q.text}</p>${q.vis || ''}
+      <p><b>Votre réponse :</b><br>${g.user}</p><p><b>Réponse attendue :</b><br>${g.ans}</p>
+      <div class="exp">${q.exp}</div></div>`;
+  });
+  const note = Math.round(total * 2) / 2;
+  $('#score').textContent = `Note : ${String(note).replace('.', ',')} / 10`;
+  $('#comment').textContent = note === 10 ? 'Parfait, aucune erreur !'
+    : note >= 8 ? 'Très bien, quelques détails à revoir.'
+    : note >= 5 ? 'Correct, relisez le corrigé des questions ratées.'
+    : 'À retravailler : lisez le corrigé puis refaites un test.';
+  $('#corrige').innerHTML = html;
+  $('#result').style.display = 'block';
+  $('#actions').style.display = 'none';
+  $('#result').scrollIntoView({ behavior: 'smooth' });
+}
+
+$('#submit').addEventListener('click', submit);
+$('#restart').addEventListener('click', newTest);
+$('#restart2').addEventListener('click', newTest);
+newTest();
+</script>
+</body>
+</html>
