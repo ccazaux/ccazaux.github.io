@@ -44,6 +44,10 @@ table.tt{border-collapse:collapse;margin:6px 0;font-family:ui-monospace,Menlo,Co
 table.tt th,table.tt td{border:1px solid var(--border);padding:3px 12px;text-align:center}
 table.tt th{background:var(--code)}
 table.tt tr.hl td{background:var(--partbg)}
+pre.code{background:var(--code);padding:10px 12px;border-radius:8px;overflow-x:auto;font-size:.92rem;line-height:1.9}
+pre.code select{font-family:inherit;font-size:inherit;padding:1px 4px}
+code{background:var(--code);padding:0 4px;border-radius:4px}
+pre.code code{padding:0}
 #result{display:none}
 .score{font-size:2rem;font-weight:700;margin:0}
 .item{border-left:5px solid var(--border)}
@@ -395,19 +399,6 @@ function q7() {
   };
 }
 
-/* Q8 : nombre de combinaisons donnant S = 1 */
-function q8() {
-  const names = ['A', 'B', 'C'], tree = randTree(names), tt = ttOf(tree, names), n1 = tt.filter(x => x).length;
-  const rows = tt.map((v, r) => v ? r : -1).filter(r => r >= 0);
-  return {
-    title: 'Exploiter une équation', 
-    text: `${ctx('Vous vérifiez un module de verrouillage à partir de son équation.')}
-           <div style="margin:8px 0"><b>S = ${eq(tree)}</b></div>Combien de combinaisons des 3 entrées A, B, C (sur 8) donnent S = 1 ?`,
-    parts: [{ kind: 'num', label: 'Nombre de combinaisons :', ans: n1 }],
-    exp: `On évalue l’équation pour les 8 combinaisons : S = 1 pour <b>${n1}</b> d’entre elles (lignes en couleur).${ttHtml(tree, names, 'S', rows)}`
-  };
-}
-
 /* ----- exemple concret (Q9 et Q10) ----- */
 function makeScenario() {
   if (Math.random() < 0.5) {
@@ -460,23 +451,82 @@ function q10(sc) {
   };
 }
 
+/* Q10 : conditions logiques dans une fonction Python (cybersécurité) */
+const PB = (kind, ans) => ({ b: kind, ans });
+const PYT = [
+  { fn: 'connexion_ok', params: ['ip_autorisee', 'mdp_ok', 'cle_ssh_ok', 'compte_verrouille'],
+    ctx: 'Vous sécurisez l’accès SSH d’un serveur.',
+    spec: 'La connexion est acceptée si l’adresse IP est autorisée ET (le mot de passe est correct OU la clé SSH est valide), ET si le compte n’est pas verrouillé.',
+    cond: ['ip_autorisee ', PB('op', 'and'), ' (mdp_ok ', PB('op', 'or'), ' cle_ssh_ok) ', PB('op', 'and'), ' ', PB('neg', 'not'), 'compte_verrouille'],
+    f: e => e.ip_autorisee && (e.mdp_ok || e.cle_ssh_ok) && !e.compte_verrouille },
+  { fn: 'paquet_accepte', params: ['port_https', 'port_ssh', 'ip_liste_blanche', 'session_authentifiee', 'ip_liste_noire'],
+    ctx: 'Vous configurez un pare-feu logiciel.',
+    spec: 'Un paquet est accepté si son port est HTTPS OU SSH, ET si l’IP source est en liste blanche OU si la session est authentifiée, ET si l’IP source n’est pas en liste noire.',
+    cond: ['(port_https ', PB('op', 'or'), ' port_ssh) ', PB('op', 'and'), ' (ip_liste_blanche ', PB('op', 'or'), ' session_authentifiee) ', PB('op', 'and'), ' ', PB('neg', 'not'), 'ip_liste_noire'],
+    f: e => (e.port_https || e.port_ssh) && (e.ip_liste_blanche || e.session_authentifiee) && !e.ip_liste_noire },
+  { fn: 'acces_journaux', params: ['est_admin', 'est_analyste', 'hors_horaires', 'vpn_actif'],
+    ctx: 'Vous protégez l’accès à une base de journaux de sécurité.',
+    spec: 'L’accès est accordé à un administrateur, OU à un analyste qui n’est pas hors des horaires de travail ET qui utilise le VPN.',
+    cond: ['est_admin ', PB('op', 'or'), ' (est_analyste ', PB('op', 'and'), ' ', PB('neg', 'not'), 'hors_horaires ', PB('op', 'and'), ' vpn_actif)'],
+    f: e => e.est_admin || (e.est_analyste && !e.hors_horaires && e.vpn_actif) },
+  { fn: 'declencher_alerte', params: ['echecs_login', 'ip_suspecte', 'ip_interne'],
+    ctx: 'Vous réglez une alerte dans un SIEM (supervision de sécurité).',
+    spec: 'L’alerte se déclenche si le nombre d’échecs de connexion dépasse 5 OU si l’IP est jugée suspecte, ET seulement si l’IP n’est pas interne.',
+    cond: ['(echecs_login > 5 ', PB('op', 'or'), ' ip_suspecte) ', PB('op', 'and'), ' ', PB('neg', 'not'), 'ip_interne'],
+    f: e => (e.echecs_login > 5 || e.ip_suspecte) && !e.ip_interne }
+];
+function q11() {
+  const t = pick(PYT), parts = [];
+  let j = 0, selHtml = '', ansHtml = '', ansPlain = '';
+  t.cond.forEach(tok => {
+    if (typeof tok === 'string') { selHtml += esc(tok); ansHtml += esc(tok); ansPlain += tok; return; }
+    const opts = tok.b === 'op' ? ['and', 'or'] : ['(rien)', 'not'], shown = tok.b === 'neg' && tok.ans === 'not' ? 'not' : tok.ans;
+    parts.push({ kind: 'inline', label: `Trou ${j + 1} :`, options: opts, ans: tok.ans === 'not' && tok.b === 'neg' ? 'not' : (tok.b === 'neg' ? '(rien)' : tok.ans) });
+    selHtml += `<select id="q@Q@_${j}" aria-label="Trou ${j + 1}"><option value="">—</option>${opts.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select>`;
+    ansHtml += `<b>${tok.b === 'neg' ? 'not ' : shown}</b>`.replace('<b></b>', '');
+    ansPlain += tok.b === 'neg' ? 'not ' : tok.ans;
+    j++;
+  });
+  const sig = `def ${t.fn}(${t.params.join(', ')}):`;
+  const code = c => `<pre class="code">${sig}\n    if ${c}:\n        return True\n    return False</pre>`;
+  let env, res;
+  env = {}; t.params.forEach(p => { env[p] = p === 'echecs_login' ? rnd(0, 9) : Math.random() < 0.5; });
+  res = !!t.f(env);
+  const py = v => typeof v === 'boolean' ? (v ? 'True' : 'False') : String(v);
+  const call = `${t.fn}(${t.params.map(p => `${p}=${py(env[p])}`).join(', ')})`;
+  let subst = ansPlain;
+  [...t.params].sort((a, b) => b.length - a.length).forEach(p => { subst = subst.replace(new RegExp(`\\b${p}\\b`, 'g'), py(env[p])); });
+  parts.push({ kind: 'select', label: `<code>${call}</code> retourne :`, options: ['True', 'False'], ans: py(res) });
+  return {
+    title: 'Conditions logiques en Python', vis: code(selHtml), visRes: code(ansHtml),
+    text: `${ctx(t.ctx)}${t.spec}<br>Complétez la condition du <code>if</code> (choisissez <code>and</code>, <code>or</code> ou <code>not</code> dans chaque liste),
+           puis indiquez ce que retourne l’appel ci-dessous.`,
+    parts,
+    exp: `On traduit : ET → <code>and</code>, OU → <code>or</code>, NON → <code>not</code>. Les parenthèses imposent l’ordre voulu
+          (en Python, <code>not</code> est prioritaire sur <code>and</code>, lui-même prioritaire sur <code>or</code>).<br>
+          Condition complète : <code>${esc(ansPlain)}</code><br>
+          Avec les valeurs de l’appel : <code>${esc(subst)}</code> vaut <b>${py(res)}</b>, donc la fonction retourne ${py(res)}.`
+  };
+}
+
 /* ================= Application ================= */
 let questions = [];
 const retry = f => { for (let i = 0; i < 100; i++) { try { return f(); } catch (e) { /* nouveau tirage */ } } throw new Error('génération impossible'); };
 
 function renderPart(p, i, j) {
   const id = `q${i}_${j}`;
+  if (p.kind === 'inline') return '';
   if (p.kind === 'num') return `<div class="row"><span>${p.label}</span><input type="text" id="${id}" inputmode="numeric" autocomplete="off" aria-label="Réponse"></div>`;
   if (p.kind === 'select') return `<div class="row"><span>${p.label}</span><select id="${id}" aria-label="Réponse"><option value="">—</option>${p.options.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select></div>`;
   return `<div>${p.label ? `<b>${p.label}</b>` : ''}<div class="opts">${p.options.map((o, k) => `<label><input type="radio" name="${id}" value="${k}">${o}</label>`).join('')}</div></div>`;
 }
 function renderQuestion(q, i) {
-  return `<div class="card"><h2>Question ${i + 1} / 10</h2><p class="qt">${q.title}</p><p>${q.text}</p>${q.vis || ''}${q.parts.map((p, j) => renderPart(p, i, j)).join('')}</div>`;
+  return `<div class="card"><h2>Question ${i + 1} / 10</h2><p class="qt">${q.title}</p><p>${q.text}</p>${(q.vis || '').replace(/@Q@/g, i)}${q.parts.map((p, j) => renderPart(p, i, j)).join('')}</div>`;
 }
 
 function newTest() {
   const sc = retry(makeScenario);
-  questions = [q1, q2, q3, q4, q5, q6, q7, q8, () => q9(sc), () => q10(sc)].map(retry);
+  questions = [q1, q2, q3, q4, q5, q6, q7, () => q9(sc), () => q10(sc), q11].map(retry);
   $('#quiz').innerHTML = questions.map(renderQuestion).join('');
   $('#result').style.display = 'none';
   $('#actions').style.display = 'flex';
@@ -492,7 +542,7 @@ function grade(q, i) {
       const el = $('#' + id); el.disabled = true;
       const raw = el.value.trim();
       good = /^\d+$/.test(raw) && parseInt(raw, 10) === p.ans; u = raw ? esc(raw) : '(vide)'; a = String(p.ans);
-    } else if (p.kind === 'select') {
+    } else if (p.kind === 'select' || p.kind === 'inline') {
       const el = $('#' + id); el.disabled = true;
       good = el.value === p.ans; u = el.value ? esc(el.value) : '(vide)'; a = esc(p.ans);
     } else {
@@ -519,7 +569,7 @@ function submit() {
     html += `<div class="card item ${cls}">
       <h2>Question ${i + 1} / 10<span class="badge ${cls}">${txt}</span></h2>
       <p class="qt">${q.title}</p>
-      <p>${q.text}</p>${q.vis || ''}
+      <p>${q.text}</p>${q.visRes || q.vis || ''}
       <p><b>Votre réponse :</b><br>${g.user}</p><p><b>Réponse attendue :</b><br>${g.ans}</p>
       <div class="exp">${q.exp}</div></div>`;
   });
