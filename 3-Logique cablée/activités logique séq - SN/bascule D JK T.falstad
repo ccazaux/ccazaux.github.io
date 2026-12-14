@@ -1,0 +1,28 @@
+$ 1 0.000005 10.20027730826997 50 5 50 5e-11
+L 192 64 128 64 0 1 false 5 0
+R 192 96 128 96 1 2 100 2.5 2.5 0 0.5
+M 288 64 352 64 0 2.5
+M 288 128 352 128 0 2.5
+155 192 64 256 64 0 5
+156 192 224 224 224 4 5
+193 192 384 240 384 0 5
+R 192 256 128 256 1 2 100 2.5 2.5 0 0.5
+R 192 416 128 416 1 2 100 2.5 2.5 0 0.5
+L 192 224 128 224 0 0 false 5 0
+L 192 288 128 288 0 0 false 5 0
+L 192 384 128 384 0 0 false 5 0
+M 288 288 352 288 0 2.5
+M 288 224 352 224 0 2.5
+M 288 448 352 448 0 2.5
+M 288 384 352 384 0 2.5
+x -179 73 47 76 4 24 Bascule\sD\ssynchrone
+x -184 225 53 228 4 24 Bascule\sJK\ssynchrone
+x -179 375 45 378 4 24 Bascule\sT\ssynchrone
+b -193 23 411 167 0
+b -193 175 411 319 0
+b -193 331 411 475 0
+x -197 -19 404 -16 4 14 Modifier\sles\svaleurs\sdes\sentrées\s(à\sgauche)\spour\scomprendre\sleur\simpact\ssur\sles\ssorties\s(à\sdroite)
+x -198 2 456 5 4 14 Ces\sbascules\ssont\ssynchrones,\sc'est\sà\sdire\sque\sl'évolution\sde\sleur\ssortie\sest\sconditionnée\spar\sune\shorloge.
+x -176 99 44 136 4 14 Applications\s:\\nConversion\ssérie-parallèle\s\\nMémoires,\sbus\sde\scommunication...
+x -185 252 -39 289 4 14 Applications\s:\\nComptage\s\\nDivision\sde\sfréquence...
+x -181 401 -1 455 4 14 Idem\sJK\savec\sentrées\sreliées\\nApplications\s:\\nTélérupteur\s\\nDivision\sde\sfréquence...
