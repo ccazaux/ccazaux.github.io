@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz – Programmation en C</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#5d6678; --border:#d9dde5;
+  --accent:#2457d6; --ok:#1a8f4c; --okbg:#e6f6ec; --ko:#c62828; --kobg:#fdeaea; --part:#b26a00; --partbg:#fff3df; --code:#eef1f6;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#14171d; --card:#1d222b; --text:#e8ebf1; --muted:#9aa3b5; --border:#333a47;
+    --accent:#6c9bff; --ok:#4cc27f; --okbg:#173325; --ko:#ff7b7b; --kobg:#3a1c1c; --part:#ffb54d; --partbg:#3a2b12; --code:#262c37;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:780px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.5rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:.95rem;margin:0 0 2px;color:var(--accent);letter-spacing:.03em}
+.card .qt{font-weight:700;text-transform:uppercase;font-size:.9rem;margin:0 0 8px}
+.card p{margin:0 0 8px}
+.ctx{font-style:italic;color:var(--muted)}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+input[type=text],select{padding:8px 10px;font:inherit;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);max-width:100%}
+input[type=text]{width:150px;font-family:ui-monospace,Menlo,Consolas,monospace}
+input[type=text]:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+code{background:var(--code);padding:0 4px;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em}
+pre.code{background:var(--code);padding:10px 12px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.92rem;line-height:1.6;font-family:ui-monospace,Menlo,Consolas,monospace;margin:6px 0 10px}
+pre.code code{padding:0;background:none}
+.mk{background:var(--partbg);border-radius:3px;padding:0 2px}
+.mk sup{color:var(--part);font-weight:700;font-family:system-ui,sans-serif}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button{font:inherit;padding:10px 18px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+button.sec{background:transparent;color:var(--accent)}
+.svgwrap{overflow-x:auto;margin:6px 0 10px}
+svg{max-width:100%;height:auto}
+#result{display:none}
+.score{font-size:2rem;font-weight:700;margin:0}
+.item{border-left:5px solid var(--border)}
+.item.ok{border-left-color:var(--ok)}
+.item.part{border-left-color:var(--part)}
+.item.ko{border-left-color:var(--ko)}
+.badge{display:inline-block;padding:1px 8px;border-radius:99px;font-size:.85rem;margin-left:8px}
+.badge.ok{background:var(--okbg);color:var(--ok)}
+.badge.part{background:var(--partbg);color:var(--part)}
+.badge.ko{background:var(--kobg);color:var(--ko)}
+.exp{margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.95rem}
+.exp ul{margin:4px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Quiz : programmation en C</h1>
+  <p class="sub">10 questions, une note sur 10, corrigé détaillé à la fin. Les valeurs changent à chaque nouveau test.<br>
+  Rappels : en C, une condition est vraie si elle est différente de 0 ; une comparaison vraie vaut 1 et une comparaison fausse vaut 0 ;
+  la division de deux entiers (<code>/</code>) donne un entier (la partie décimale est perdue).<br>
+  Continuez à vous entraîner (en conditions d’examen, c’est-à-dire avec calculatrice, papier, stylo) jusqu’à obtenir 100 % de réussite.</p>
+
+  <div id="quiz"></div>
+
+  <div class="btns" id="actions">
+    <button type="button" id="submit">Valider et voir ma note</button>
+    <button type="button" class="sec" id="restart">Nouveau test</button>
+  </div>
+
+  <div id="result">
+    <div class="card"><p class="score" id="score"></p><p id="comment"></p></div>
+    <h2 style="margin:18px 0 10px">Corrigé</h2>
+    <div id="corrige"></div>
+    <div class="btns"><button type="button" id="restart2">Refaire un test avec d’autres valeurs</button></div>
+  </div>
+</main>
+
+<script>
+/* ================= Outils généraux ================= */
+const $ = s => document.querySelector(s);
+const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+const pick = a => a[rnd(0, a.length - 1)];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const ctx = t => `<span class="ctx">${t}</span><br>`;
+const code = c => `<pre class="code">${esc(c)}</pre>`;
+const b8 = v => (v & 255).toString(2).padStart(8, '0');
+
+/* ----- schéma de la compilation (corrigé de la question 1) ----- */
+const wire = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`;
+const T = (x, y, t, a = 'middle') => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="14" fill="currentColor">${t}</text>`;
+const box = (x, y, w, h, r = 6) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" style="fill:var(--card)" stroke="currentColor" stroke-width="2"/>`;
+const arrow = (x1, y1, x2, y2) => {
+  const a = Math.atan2(y2 - y1, x2 - x1), L = 10, W = 5, bx = x2 - L * Math.cos(a), by = y2 - L * Math.sin(a), px = -Math.sin(a) * W, py = Math.cos(a) * W;
+  return wire(x1, y1, bx, by) + `<polygon points="${x2},${y2} ${bx + px},${by + py} ${bx - px},${by - py}" fill="currentColor"/>`;
+};
+function compilSvg() {
+  const s = box(10, 15, 130, 44) + T(75, 42, 'Fichier source') + box(10, 85, 130, 44) + T(75, 112, 'Bibliothèques')
+    + box(215, 40, 140, 70) + T(285, 80, 'Compilateur C') + box(430, 52, 150, 46) + T(505, 71, 'Programme') + T(505, 88, 'exécutable')
+    + arrow(140, 37, 213, 66) + arrow(140, 107, 213, 84) + arrow(355, 75, 428, 75);
+  return `<div class="svgwrap"><svg viewBox="0 0 600 145" width="600" height="145" role="img" aria-label="Chaîne de compilation" style="color:var(--text)">${s}</svg></div>`;
+}
+
+/* ================= Questions ================= */
+
+/* Q1 : vocabulaire de la compilation */
+function q1() {
+  const defs = [
+    { term: 'sources', ph: ['Fichier contenant le programme écrit en langage C', 'Fichier texte écrit par le programmeur, en langage C'] },
+    { term: 'bibliothèques', ph: ['Ensembles de fonctions déjà écrites, fournis au compilateur en plus du programme', 'Fichiers de fonctions réutilisables (comme printf) que le compilateur utilise'] },
+    { term: 'compilateur', ph: ['Logiciel qui traduit le programme écrit en C en langage machine', 'Logiciel de « traduction » qui reçoit en entrée le fichier source et les bibliothèques'] },
+    { term: 'exécutable', ph: ['Programme obtenu en sortie du compilateur, que le microprocesseur peut exécuter', 'Fichier produit par la compilation, directement utilisable par le microprocesseur'] }
+  ];
+  const opts = ['sources', 'bibliothèques', 'compilateur', 'exécutable'];
+  return {
+    title: 'Vocabulaire : de la source à l’exécutable',
+    text: `${ctx('Vous découvrez la chaîne de production d’un programme C.')}Associer chaque définition au terme qui convient.`,
+    parts: shuffle(defs).map(d => ({ kind: 'select', label: pick(d.ph) + ' :', options: opts, ans: d.term })),
+    exp: `Le fichier <b>source</b> (programme écrit en C) et les <b>bibliothèques</b> de fonctions sont donnés au <b>compilateur</b>, qui produit le programme <b>exécutable</b>
+          par le microprocesseur.${compilSvg()}`
+  };
+}
+
+/* Q2 : opérateurs % ++ -- */
+function q2() {
+  const a = rnd(20, 60), b = pick([4, 5, 6, 7, 8, 9]), r = a % b;
+  let x = rnd(3, 12);
+  const seq = shuffle(['x++;', 'x++;', 'x--;', pick(['x++;', 'x--;'])]).slice(0, 3 + rnd(0, 1)), m = pick([3, 4, 5, 6]);
+  const trace = [x];
+  seq.forEach(s => { x += s === 'x++;' ? 1 : -1; trace.push(x); });
+  const x0 = trace[0], xm = x % m;
+  const src = `int a = ${a}, b = ${b};\nint r = a % b;\n\nint x = ${x0};\n${seq.join('\n')}\nx = x % ${m};`;
+  return {
+    title: 'Opérateurs % , ++ et --',
+    text: `${ctx('Vous relisez un programme pour une carte électronique.')}Quelles sont les valeurs de <code>r</code> et de <code>x</code> à la fin de ces instructions ?${code(src)}`,
+    parts: [{ kind: 'num', label: '<code>r</code> =', ans: r }, { kind: 'num', label: '<code>x</code> =', ans: xm }],
+    exp: `<code>%</code> donne le reste de la division entière : ${a} = ${b} × ${Math.floor(a / b)} + ${r}, donc <code>r</code> = <b>${r}</b>.<br>
+          <code>x++</code> ajoute 1, <code>x--</code> retranche 1 : <code>x</code> vaut successivement ${trace.join(', ')} ; puis ${x} % ${m} = <b>${xm}</b>.`
+  };
+}
+
+/* Q3 : checksum (^ >> &), valeurs en binaire, deux lignes de calcul */
+function q3() {
+  let bytes, cs, up, lo;
+  do {
+    bytes = [rnd(0x10, 0xFE), rnd(0x10, 0xFE)];
+    cs = bytes[0] ^ bytes[1]; up = cs >> 4; lo = cs & 0x0F;
+  } while (up === 0 || lo === 0 || up === lo);
+  const lit = v => '0b' + b8(v);
+  const src = `uint8_t checksum = 0;\n${bytes.map(v => `checksum = checksum ^ ${lit(v)};`).join('\n')}\nuint8_t upper_nibble = checksum >> 4;\nuint8_t lower_nibble = checksum & ${lit(0x0F)};`;
+  let acc = 0; const lines = [];
+  bytes.forEach(v => { const prev = acc; acc ^= v; lines.push(`checksum = ${b8(prev)}\noctet    = ${b8(v)}\nXOR      = ${b8(acc)}`); });
+  const tail = `checksum      = ${b8(cs)}\nchecksum >> 4 = ${b8(up)}   (les 4 bits de poids fort)\n\nchecksum      = ${b8(cs)}\nmasque        = ${b8(0x0F)}\nET            = ${b8(lo)}   (les 4 bits de poids faible)`;
+  return {
+    title: 'Checksum : opérateurs bit à bit',
+    text: `${ctx('Vous vérifiez l’intégrité d’une trame reçue sur un bus : le checksum est le XOR de tous les octets.')}Voici l’extrait de code (les valeurs sont écrites en binaire avec le préfixe <code>0b</code>) :${code(src)}Donner la valeur de chaque variable <b>en binaire</b> (8 bits pour <code>checksum</code>, 4 bits pour chaque quartet).`,
+    parts: [
+      { kind: 'bin', bits: 8, label: '<code>checksum</code> :', ans: cs },
+      { kind: 'bin', bits: 4, label: '<code>upper_nibble</code> :', ans: up },
+      { kind: 'bin', bits: 4, label: '<code>lower_nibble</code> :', ans: lo }
+    ],
+    exp: `<code>^</code> est le OU exclusif (XOR) : le résultat vaut 1 quand les deux bits sont différents. Le checksum est mis à jour octet par octet :
+          <pre class="code">${esc(lines.join('\n\n'))}</pre>
+          Un « nibble » est un demi-octet (4 bits). <code>&gt;&gt; 4</code> décale de 4 bits vers la droite : il reste les 4 bits de poids fort.
+          <code>&amp; ${lit(0x0F)}</code> masque les 4 bits de poids fort : il reste les 4 bits de poids faible.<pre class="code">${esc(tail)}</pre>
+          Donc <b>checksum = ${b8(cs)}</b>, <b>upper_nibble = ${up.toString(2).padStart(4, '0')}</b>, <b>lower_nibble = ${lo.toString(2).padStart(4, '0')}</b>.`
+  };
+}
+
+/* Q4 : opérateurs && || ! */
+function q4() {
+  const vals = { a: pick([0, 3, 5, 7]), b: pick([0, 0, 2, 4]), c: pick([0, 1, 6]) };
+  const { a, b, c } = vals;
+  const B = v => (v ? 1 : 0);
+  const T4 = [
+    ['a && b', () => B(a && b)], ['a || b', () => B(a || b)], ['!a', () => B(!a)], ['!a || c', () => B(!a || c)],
+    ['a && !b', () => B(a && !b)], ['(a && b) || c', () => B((a && b) || c)], ['!(a || b)', () => B(!(a || b))],
+    ['a && (b || c)', () => B(a && (b || c))], ['(a > b) && c', () => B((a > b) && c)], ['!b && !c', () => B(!b && !c)]
+  ];
+  let sel, res;
+  do { sel = shuffle(T4).slice(0, 3); res = sel.map(s => s[1]()); } while (res.every(r => r === res[0]));
+  return {
+    title: 'Opérateurs && , || et !',
+    text: `${ctx('Vous testez des conditions de sécurité d’un automate.')}Avec <code>int a = ${a}, b = ${b}, c = ${c};</code>, quelle est la valeur (0 ou 1) de chaque expression ?`,
+    parts: sel.map(s => ({ kind: 'select', label: `<code>${esc(s[0])}</code> :`, options: ['0', '1'], ans: String(s[1]()) })),
+    exp: `En C, toute valeur différente de 0 est « vraie ». <code>&amp;&amp;</code> = ET, <code>||</code> = OU, <code>!</code> = NON ; le résultat vaut 1 (vrai) ou 0 (faux).<br>
+          Ici a est ${a ? 'vrai' : 'faux'}, b est ${b ? 'vrai' : 'faux'}, c est ${c ? 'vrai' : 'faux'} :<ul>${sel.map(s => `<li><code>${esc(s[0])}</code> vaut <b>${s[1]()}</b></li>`).join('')}</ul>`
+  };
+}
+
+/* Q5 : if else (température du processeur) */
+function q5() {
+  const vs = shuffle([rnd(55, 89), 90, rnd(91, 110)]);
+  const test = x => x > 90;
+  const src = `if (temp_cpu > 90)\n    printf("CPU en surchauffe");\nelse\n    printf("CPU OK");`;
+  return {
+    title: 'Instruction if … else',
+    text: `${ctx('Vous surveillez la température du processeur d’un serveur (en °C).')}Voici le programme :${code(src)}Que s’affiche-t-il pour chaque valeur de <code>temp_cpu</code> ?`,
+    parts: vs.map(v => ({ kind: 'select', label: `<code>temp_cpu = ${v}</code> :`, options: ['CPU OK', 'CPU en surchauffe'], ans: test(v) ? 'CPU en surchauffe' : 'CPU OK' })),
+    exp: `Si la condition <code>temp_cpu &gt; 90</code> est vraie, le premier <code>printf</code> s’exécute ; sinon c’est celui du <code>else</code>. Attention au cas limite temp_cpu = 90 :
+          90 &gt; 90 est faux, donc « CPU OK » (la surchauffe commence strictement au-delà de 90).<ul>${vs.map(v => `<li>temp_cpu = ${v} : ${v} &gt; 90 est ${test(v) ? 'vrai' : 'faux'} → « ${test(v) ? 'CPU en surchauffe' : 'CPU OK'} »</li>`).join('')}</ul>`
+  };
+}
+
+/* Q6 : boucle for */
+function q6() {
+  const kind = pick(['lt', 'le', 'gt', 'ge', 'step']);
+  let s, e, k = 1, cond, step, test, next;
+  if (kind === 'lt') { s = rnd(0, 6); e = s + rnd(3, 8); cond = `Ctr < ${e}`; step = 'Ctr++'; test = c => c < e; next = c => c + 1; }
+  else if (kind === 'le') { s = rnd(0, 6); e = s + rnd(2, 7); cond = `Ctr <= ${e}`; step = 'Ctr++'; test = c => c <= e; next = c => c + 1; }
+  else if (kind === 'gt') { s = rnd(9, 16); e = s - rnd(3, 8); cond = `Ctr > ${e}`; step = 'Ctr--'; test = c => c > e; next = c => c - 1; }
+  else if (kind === 'ge') { s = rnd(9, 16); e = s - rnd(2, 7); cond = `Ctr >= ${e}`; step = 'Ctr--'; test = c => c >= e; next = c => c - 1; }
+  else { k = pick([2, 3, 4]); s = rnd(0, 4); e = s + k * rnd(3, 5) + rnd(1, k - 1); cond = `Ctr < ${e}`; step = `Ctr = Ctr + ${k}`; test = c => c < e; next = c => c + k; }
+  let c = s, it = 0, last = null; const shown = [];
+  while (test(c) && it < 100) { shown.push(c); last = c; it++; c = next(c); }
+  const src = `int Ctr;\nfor (Ctr = ${s} ; ${cond} ; ${step})\n{\n    printf("%d ", Ctr);\n}`;
+  return {
+    title: 'Boucle for',
+    text: `${ctx('Vous testez une boucle de comptage sur une carte Arduino.')}Voici le programme :${code(src)}`,
+    parts: [
+      { kind: 'num', label: 'Nombre d’itérations (passages dans la boucle) :', ans: it },
+      { kind: 'num', label: 'Dernière valeur affichée :', ans: last },
+      { kind: 'num', label: 'Valeur de <code>Ctr</code> après la boucle :', ans: c }
+    ],
+    exp: `Initialisation <code>Ctr = ${s}</code> ; la boucle continue tant que <code>${cond}</code> ; après chaque passage, <code>${step}</code>.<br>
+          Valeurs affichées : ${shown.join(', ')} → <b>${it} itérations</b>, dernière valeur affichée <b>${last}</b>.<br>
+          Le compteur est ensuite modifié une dernière fois (${last} devient <b>${c}</b>) et la condition devient fausse : c’est cette valeur que <code>Ctr</code> conserve après la boucle.`
+  };
+}
+
+/* Q7 : débordement d'entiers */
+function q7() {
+  const S = [
+    { ctx: 'Un programme de vol pour drone stocke le temps de vol en millisecondes.', decl: 'uint16_t uFly_ms = 0;   // Time of flight', t: 'uint16_t', bits: 16, sg: false, unit: 'ms',
+      conv: { lab: 'Temps de vol maximal avant débordement, en secondes (partie entière)', div: 1000, u: 's' },
+      eff: 'le compteur repasse à 0 : le programme croit que le vol vient de commencer, ce qui peut provoquer le crash du drone.' },
+    { ctx: 'Le programme d’un drone de longue durée stocke le temps de fonctionnement en millisecondes.', decl: 'uint32_t uFly_ms = 0;   // Time since power on', t: 'uint32_t', bits: 32, sg: false, unit: 'ms',
+      conv: { lab: 'Durée maximale avant débordement, en jours (partie entière)', div: 86400000, u: 'jours' },
+      eff: 'le compteur repasse à 0 : toute temporisation calculée à partir de ce compteur devient fausse (même problème avec millis() sur Arduino après environ 50 jours).' },
+    { ctx: 'Un robot aspirateur mesure la distance parcourue en millimètres.', decl: 'uint16_t distance_mm = 0;   // distance parcourue', t: 'uint16_t', bits: 16, sg: false, unit: 'mm',
+      conv: { lab: 'Distance maximale avant débordement, en mètres (partie entière)', div: 1000, u: 'm' },
+      eff: 'la distance repasse à 0 : le robot croit être revenu à son point de départ.' },
+    { ctx: 'Un capteur de distance d’un robot renvoie sa mesure en millimètres.', decl: 'uint8_t distance_mm = 0;   // mesure du capteur', t: 'uint8_t', bits: 8, sg: false, unit: 'mm',
+      conv: { lab: 'Distance maximale mesurable, en centimètres (partie entière)', div: 10, u: 'cm' },
+      eff: 'la mesure repasse à 0 : un obstacle éloigné est interprété comme un obstacle collé au robot.' },
+    { ctx: 'Une plateforme vidéo compte les vues de chaque vidéo.', decl: 'int32_t nb_vues = 0;   // compteur de vues', t: 'int32_t', bits: 32, sg: true, unit: 'vues', conv: null,
+      eff: 'le compteur devient négatif : la valeur affichée est absurde (en pratique, le résultat repasse à la valeur minimale).' },
+    { ctx: 'Vous écrivez le contrôle d’accès d’un serveur : un compteur retient les échecs de connexion.', decl: 'uint8_t echecs = 0;   // echecs de connexion consecutifs', t: 'uint8_t', bits: 8, sg: false, unit: 'échecs', conv: null,
+      eff: 'le compteur repasse à 0 : un attaquant qui tente un grand nombre de mots de passe ne déclenche jamais le verrouillage du compte (faille de sécurité).' }
+  ];
+  const s = pick(S), max = s.sg ? 2 ** (s.bits - 1) - 1 : 2 ** s.bits - 1, after = s.sg ? -(2 ** (s.bits - 1)) : 0;
+  const fi = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+  const parts = [
+    { kind: 'num', label: 'Nombre de bits de la variable :', ans: s.bits },
+    { kind: 'num', label: `Valeur maximale que peut contenir la variable (en ${s.unit}) :`, ans: max }
+  ];
+  let convTxt = '';
+  if (s.conv) {
+    const c = Math.floor(max / s.conv.div);
+    parts.push({ kind: 'num', label: s.conv.lab + ' :', ans: c });
+    convTxt = `<br>${fi(max)} ${s.unit} ÷ ${fi(s.conv.div)} = ${fmtDec(max / s.conv.div)} ${s.conv.u}, soit <b>${c} ${s.conv.u}</b> (partie entière).`;
+  }
+  parts.push({ kind: 'num', label: `Valeur de la variable après avoir ajouté 1 à la valeur maximale :`, ans: after });
+  function fmtDec(x) { return Number.isInteger(x) ? fi(x) : String(Math.round(x * 1000) / 1000).replace('.', ','); }
+  return {
+    title: 'Débordement d’entiers',
+    text: `${ctx(s.ctx)}${code(s.decl)}Répondre sans espaces (le signe − est accepté pour un nombre négatif).`,
+    parts,
+    exp: `Le type <code>${s.t}</code> occupe <b>${s.bits} bits</b> (la taille est donnée par le nom du type).
+          ${s.sg ? `Entier <b>signé</b> : un bit sert au signe, la plage va de −2<sup>${s.bits - 1}</sup> à 2<sup>${s.bits - 1}</sup> − 1.` : `Entier <b>non signé</b> : la plage va de 0 à 2<sup>${s.bits}</sup> − 1.`}
+          Valeur maximale : ${s.sg ? `2<sup>${s.bits - 1}</sup> − 1` : `2<sup>${s.bits}</sup> − 1`} = <b>${fi(max)}</b> ${s.unit}.${convTxt}<br>
+          En ajoutant 1 à la valeur maximale, il y a <b>débordement</b> (overflow) : la variable devient <b>${fi(after).replace('-', '−')}</b>. Conséquence : ${s.eff}`
+  };
+}
+
+/* Q8 : fonction, vocabulaire */
+function q8() {
+  const [fn, op] = pick([['Produit', '*'], ['Somme', '+'], ['Difference', '-']]);
+  const [P1, P2] = pick([['Param1', 'Param2'], ['a', 'b'], ['Largeur', 'Hauteur']]);
+  const [V1, V2, V3] = pick([['Valeur1', 'Valeur2', 'Valeur3'], ['x', 'y', 'z'], ['Mesure1', 'Mesure2', 'Resultat_final']]);
+  const m = (t, n) => `<span class="mk">${esc(t)}<sup>${n}</sup></span>`;
+  const html = `${m('int', 1)} ${fn}(${m(`int ${P1}, int ${P2}`, 2)})\n{\n    int Resultat;\n    Resultat = ${P1} ${op} ${P2};\n    ${m('return(Resultat);', 3)}\n}\n\n`
+    + `int main(void)\n{\n    int ${V1} = ${rnd(2, 9)}, ${V2} = ${rnd(2, 9)}, ${V3};\n    ${m(V3, 4)} = ${m(fn, 5)}(${m(`${V1}, ${V2}`, 6)});\n    return 0;\n}`;
+  const T = ['Type de donnée retournée par la fonction', 'Paramètres de la fonction', 'Retour de valeur', 'Variable qui reçoit la valeur retournée', 'Appel de la fonction', 'Valeurs passées à la fonction'];
+  const opts = shuffle(T);
+  return {
+    title: 'Fonctions : vocabulaire',
+    text: `${ctx('Vous lisez une fonction écrite par un collègue.')}Pour chaque repère numéroté du programme, choisir le terme qui convient.<pre class="code">${html}</pre>`,
+    parts: T.map((t, i) => ({ kind: 'select', label: `Repère ${i + 1} :`, options: opts, ans: t })),
+    exp: `<ul><li>1 : <code>int</code> avant le nom de la fonction = <b>type de donnée retournée</b>.</li>
+          <li>2 : <code>int ${esc(P1)}, int ${esc(P2)}</code> dans la déclaration = <b>paramètres</b> de la fonction.</li>
+          <li>3 : <code>return(Resultat);</code> = <b>retour de valeur</b>.</li>
+          <li>4 : <code>${esc(V3)}</code> = variable qui <b>reçoit la valeur retournée</b>.</li>
+          <li>5 : <code>${esc(fn)}(…)</code> dans <code>main</code> = <b>appel de la fonction</b>.</li>
+          <li>6 : <code>${esc(V1)}, ${esc(V2)}</code> entre parenthèses lors de l’appel = <b>valeurs passées à la fonction</b>.</li></ul>`
+  };
+}
+
+/* Q9 : fonction, cas pratique avec valeurs */
+function q9() {
+  const tpl = pick([
+    () => { const off = rnd(1, 4); return { fn: 'Calcul', def: `int Calcul(int a, int b)\n{\n    int r;\n    r = a * b + ${off};\n    return(r);\n}`, f: (a, b) => a * b + off, args: [[rnd(2, 5), rnd(2, 5)], 'x', rnd(2, 4)], why: `Calcul(a, b) = a × b + ${off}` }; },
+    () => ({ fn: 'Plus_grand', def: `int Plus_grand(int a, int b)\n{\n    if (a > b)\n        return(a);\n    else\n        return(b);\n}`, f: (a, b) => a > b ? a : b, args: [[rnd(2, 12), rnd(2, 12)], 'x', rnd(2, 15)], why: 'Plus_grand(a, b) renvoie la plus grande des deux valeurs' }),
+    () => ({ fn: 'Moyenne', def: `int Moyenne(int a, int b)\n{\n    return((a + b) / 2);\n}`, f: (a, b) => Math.trunc((a + b) / 2), args: [[rnd(2, 15), rnd(2, 15)], 'x', rnd(2, 15)], why: 'Moyenne(a, b) = (a + b) / 2, division entière (partie décimale perdue)' }),
+    () => { const d = pick([3, 4, 5]); return { fn: 'Reste', def: `int Reste(int a, int b)\n{\n    return(a % b);\n}`, f: (a, b) => a % b, args: [[rnd(20, 60), d], 'x', pick([3, 4, 5, 7])], why: 'Reste(a, b) renvoie le reste de la division de a par b' }; }
+  ])();
+  const [P, Q] = tpl.args[0], R = tpl.args[2];
+  const x = tpl.f(P, Q), y = tpl.f(x, R), z = tpl.f(y, x);
+  if (![x, y, z].every(Number.isFinite) || (tpl.fn === 'Reste' && x === 0)) throw new Error('valeurs invalides');
+  const main = `int main(void)\n{\n    int x, y, z;\n    x = ${tpl.fn}(${P}, ${Q});\n    y = ${tpl.fn}(x, ${R});\n    z = ${tpl.fn}(y, x);\n    return 0;\n}`;
+  return {
+    title: 'Fonctions : paramètres et valeur de retour',
+    text: `${ctx('Vous testez une fonction de calcul avant de l’intégrer à un programme.')}${code(tpl.def + '\n\n' + main)}Quelles sont les valeurs de <code>x</code>, <code>y</code> et <code>z</code> à la fin ?`,
+    parts: [{ kind: 'num', label: '<code>x</code> =', ans: x }, { kind: 'num', label: '<code>y</code> =', ans: y }, { kind: 'num', label: '<code>z</code> =', ans: z }],
+    exp: `${tpl.why}. À chaque appel, les valeurs passées sont copiées dans les paramètres <code>a</code> et <code>b</code>, puis la valeur de <code>return</code> est stockée dans la variable.<ul>
+          <li><code>x = ${tpl.fn}(${P}, ${Q})</code> = <b>${x}</b></li>
+          <li><code>y = ${tpl.fn}(${x}, ${R})</code> = <b>${y}</b></li>
+          <li><code>z = ${tpl.fn}(${y}, ${x})</code> = <b>${z}</b></li></ul>`
+  };
+}
+
+/* Q10 : cas concret cybersécurité (vérification de code, tentatives) */
+function q10() {
+  const MAX = pick([3, 4]), secret = rnd(1000, 9999);
+  const pos = Math.random() < 0.3 ? -1 : rnd(1, MAX + 1);       // rang de la bonne saisie (−1 : jamais)
+  const seq = [];
+  for (let i = 1; i <= 6; i++) { let v; do { v = rnd(1000, 9999); } while (v === secret); seq.push(i === pos ? secret : v); }
+  let essais = 0, acces = 0, lues = 0;
+  while (essais < MAX && acces === 0) { const s = seq[lues++]; if (s === secret) acces = 1; else essais++; }
+  const src = `#define MAX_ESSAIS ${MAX}\n\nint code_secret = ${secret};\nint essais = 0;\nint acces = 0;\n\nwhile (essais < MAX_ESSAIS && acces == 0)\n{\n    int saisie = lire_code();   // lit la saisie suivante de l'utilisateur\n    if (saisie == code_secret)\n    {\n        acces = 1;\n    }\n    else\n    {\n        essais++;\n    }\n}\n\nif (acces == 1)\n    printf("Acces autorise");\nelse\n    printf("Compte verrouille");`;
+  const msg = acces ? 'Acces autorise' : 'Compte verrouille';
+  return {
+    title: 'Contrôle d’un code d’accès',
+    text: `${ctx('Vous développez le contrôle d’accès d’un coffre-fort numérique : le compte se verrouille après trop d’échecs.')}${code(src)}
+           L’utilisateur saisit successivement : <b>${seq.join(', ')}</b> (la fonction <code>lire_code()</code> renvoie ces valeurs dans l’ordre).`,
+    parts: [
+      { kind: 'num', label: 'Valeur finale de <code>essais</code> :', ans: essais },
+      { kind: 'num', label: 'Nombre de saisies lues par <code>lire_code()</code> :', ans: lues },
+      { kind: 'select', label: 'Message affiché :', options: ['Acces autorise', 'Compte verrouille'], ans: msg }
+    ],
+    exp: `La boucle continue tant que <code>essais &lt; ${MAX}</code> <b>ET</b> que l’accès n’est pas obtenu (<code>&amp;&amp;</code>). Chaque mauvaise saisie incrémente <code>essais</code> ;
+          la bonne saisie (${secret}) met <code>acces</code> à 1 et arrête la boucle.<br>
+          Ici : ${seq.slice(0, lues).map((s, i) => `saisie ${i + 1} = ${s} (${s === secret ? 'correcte' : 'fausse'})`).join(' ; ')}.<br>
+          Donc <b>essais = ${essais}</b>, <b>${lues} saisie(s) lue(s)</b> et le programme affiche « <b>${msg}</b> ».
+          ${acces ? '' : `Après ${MAX} échecs, la condition <code>essais &lt; ${MAX}</code> devient fausse : les saisies suivantes ne sont jamais lues.`}`
+  };
+}
+
+/* ================= Application ================= */
+let questions = [];
+const retry = f => { for (let i = 0; i < 100; i++) { try { return f(); } catch (e) { /* nouveau tirage */ } } throw new Error('génération impossible'); };
+
+function renderPart(p, i, j) {
+  const id = `q${i}_${j}`;
+  if (p.kind === 'select') return `<div class="row"><span>${p.label}</span><select id="${id}" aria-label="Réponse"><option value="">—</option>${p.options.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select></div>`;
+  return `<div class="row"><span>${p.label}</span><input type="text" id="${id}" autocomplete="off" spellcheck="false" inputmode="${p.kind === 'bin' ? 'numeric' : 'numeric'}"
+          placeholder="${p.kind === 'bin' ? (p.bits || 8) + ' bits' : 'nombre'}" aria-label="Réponse"></div>`;
+}
+const renderQuestion = (q, i) => `<div class="card"><h2>Question ${i + 1} / 10</h2><p class="qt">${q.title}</p><p>${q.text}</p>${q.parts.map((p, j) => renderPart(p, i, j)).join('')}</div>`;
+
+function newTest() {
+  questions = [q1, q8, q9, q2, q3, q4, q5, q6, q7, q10].map(retry);
+  $('#quiz').innerHTML = questions.map(renderQuestion).join('');
+  $('#result').style.display = 'none';
+  $('#actions').style.display = 'flex';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function grade(q, i) {
+  let ok = 0; const user = [], ans = [];
+  q.parts.forEach((p, j) => {
+    const el = $(`#q${i}_${j}`); el.disabled = true;
+    const raw = el.value.trim().replace('−', '-'), lab = p.label + ' ';
+    let good, a;
+    if (p.kind === 'select') { good = raw === p.ans; a = esc(p.ans); }
+    else if (p.kind === 'bin') { const s = raw.replace(/\s/g, ''); good = /^[01]+$/.test(s) && s.length <= (p.bits || 8) && parseInt(s, 2) === p.ans; a = p.ans.toString(2).padStart(p.bits || 8, '0'); }
+    else { const n = raw.replace(/[\s\u202f\u00a0]/g, ''); good = /^[+-]?\d+$/.test(n) && parseInt(n, 10) === p.ans; a = String(p.ans).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f').replace('-', '−'); }
+    if (good) ok++;
+    user.push(`${lab}${raw ? esc(raw) : '(vide)'}`); ans.push(`${lab}<b>${a}</b>`);
+  });
+  return { pts: ok / q.parts.length, user: user.join('<br>'), ans: ans.join('<br>') };
+}
+
+function submit() {
+  let total = 0, html = '';
+  questions.forEach((q, i) => {
+    const g = grade(q, i);
+    total += g.pts;
+    const cls = g.pts === 1 ? 'ok' : g.pts > 0 ? 'part' : 'ko';
+    const txt = g.pts === 1 ? 'Correct' : g.pts > 0 ? 'Partiellement correct' : 'Incorrect';
+    html += `<div class="card item ${cls}">
+      <h2>Question ${i + 1} / 10<span class="badge ${cls}">${txt}</span></h2>
+      <p class="qt">${q.title}</p>
+      <p>${q.text}</p>
+      <p><b>Votre réponse :</b><br>${g.user}</p><p><b>Réponse attendue :</b><br>${g.ans}</p>
+      <div class="exp">${q.exp}</div></div>`;
+  });
+  const note = Math.round(total * 2) / 2;
+  $('#score').textContent = `Note : ${String(note).replace('.', ',')} / 10`;
+  $('#comment').textContent = note === 10 ? 'Parfait, aucune erreur !'
+    : note >= 8 ? 'Très bien, quelques détails à revoir.'
+    : note >= 5 ? 'Correct, relisez le corrigé des questions ratées.'
+    : 'À retravailler : lisez le corrigé puis refaites un test.';
+  $('#corrige').innerHTML = html;
+  $('#result').style.display = 'block';
+  $('#actions').style.display = 'none';
+  $('#result').scrollIntoView({ behavior: 'smooth' });
+}
+
+$('#submit').addEventListener('click', submit);
+$('#restart').addEventListener('click', newTest);
+$('#restart2').addEventListener('click', newTest);
+newTest();
+</script>
+</body>
+</html>

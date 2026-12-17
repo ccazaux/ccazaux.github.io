@@ -1,0 +1,89 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>There Is No Game</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #000;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+#game {
+  width: 100%;
+  height: 100vh;
+  background: black;
+}
+
+iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+#controls {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+  display: flex;
+  gap: 8px;
+}
+
+button {
+  background: #222;
+  color: white;
+  border: 1px solid #555;
+  padding: 10px 15px;
+  cursor: pointer;
+  border-radius: 5px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="controls">
+  <button onclick="toggleLights()">Lights Off</button>
+  <button onclick="fullscreen()">Wide Mode</button>
+</div>
+
+<div id="game">
+  <iframe
+    id="gameFrame"
+    src="https://thereisnogame.org/"
+    allow="fullscreen; autoplay"
+    allowfullscreen>
+  </iframe>
+</div>
+
+<script>
+function toggleLights() {
+  document.body.style.background =
+    document.body.style.background === "black"
+      ? "#222"
+      : "black";
+}
+
+function fullscreen() {
+  const game = document.getElementById("game");
+
+  if (!document.fullscreenElement) {
+    game.requestFullscreen();
+  } else {
+    document.exitFullscreen();
+  }
+}
+</script>
+
+</body>
+</html>
+
